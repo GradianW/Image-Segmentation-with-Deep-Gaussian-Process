@@ -1,0 +1,596 @@
+\documentclass[11pt,a4paper]{article}
+
+% =========================================================================
+% PAKET-PAKET UTAMA
+% =========================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{bm}              % Notasi tebal untuk vektor & matriks
+\usepackage{geometry}
+\geometry{top=2.0cm, bottom=2.0cm, left=2.0cm, right=2.0cm}
+\usepackage{graphicx}
+\usepackage{booktabs}        % Tabel profesional
+\usepackage{tabularx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{mdframed}        % Kotak highlight untuk definisi
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black,
+    pdfencoding=auto,
+    psdextra
+}
+\pdfstringdefDisableCommands{%
+  \def\boldsymbol#1{#1}%
+  \def\bm#1{#1}%
+  \def\mathbf#1{#1}%
+}
+
+% Lingkungan Teorema & Definisi
+\theoremstyle{plain}
+\newtheorem{teorema}{Teorema}[section]
+\newtheorem{claim}{Claim}[section]
+
+\theoremstyle{definition}
+\newtheorem{definisi}{Definisi}[section]
+
+\theoremstyle{remark}
+\newtheorem{catatan}{Catatan}[section]
+
+% Definisi warna kustom untuk kotak
+\definecolor{dgpblue}{RGB}{26, 82, 118}
+\definecolor{dgpred}{RGB}{148, 49, 38}
+
+\newmdenv[
+    linecolor=dgpblue,
+    outerlinewidth=1.2pt,
+    roundcorner=4pt,
+    innertopmargin=6pt,
+    innerbottommargin=6pt,
+    innerrightmargin=10pt,
+    innerleftmargin=10pt,
+    backgroundcolor=blue!2,
+    nobreak=true
+]{mathbox}
+
+% Format nama pembuktian
+\addto\captionsindonesian{\renewcommand{\proofname}{Proof}}
+\renewcommand{\proofname}{Proof}
+
+% Path direktori gambar
+\graphicspath{{figures/}}
+
+% =========================================================================
+% INFORMASI DOKUMEN
+% =========================================================================
+\title{
+    \vspace{-1.6cm}
+    \textbf{\Large BIMBINGAN TUGAS AKHIR \#12} \\[0.2em]
+}
+\author{}
+\date{\vspace{-0.6cm} Selasa, 1 Desember 2026}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.1cm}
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\setlength{\abovedisplayshortskip}{1pt}
+\setlength{\belowdisplayshortskip}{1pt}
+
+% =========================================================================
+% 1. SPESIFIKASI EKSPERIMEN SKALA DATA LEBIH BESAR (N = 1000, 3 HIDDEN LAYERS)
+% =========================================================================
+\section{Spesifikasi Model dan Training}
+\label{sec:spesifikasi_n1000}
+
+\subsection{Dataset dan Arsitektur Model}
+\label{subsec:pembaruan_model}
+
+\noindent Dataset ($N = 1000$): $X \in \mathbb{R}^{1000 \times 3}$ dari distribusi \textit{uniform} $x_{i,j} \sim \mathcal{U}(0, 1)$ (\textit{seed} $67$) dan target $Y \in \mathbb{R}^{1000 \times 1}$:
+\begin{equation}
+    y_i = 0{,}5\,x_{i,1} - 0{,}3\,x_{i,2} + 0{,}8\,x_{i,3}, \qquad i = 1, 2, \dots, 1000. \label{eq:b12_target_fn}
+\end{equation}
+\noindent Arsitektur DNN ($3$ \textit{hidden layers}, $L = 4$):
+\begin{equation}
+    n_0 = 3 \quad \longrightarrow \quad n_1 = 5 \quad \longrightarrow \quad n_2 = 7 \quad \longrightarrow \quad n_3 = 5 \quad \longrightarrow \quad n_4 = 1. \label{eq:b12_arsitektur}
+\end{equation}
+\noindent \textit{Forward pass} dan \textit{loss} MSE ($1000$ iterasi, $Z^{(\ell)} \sim \mathcal{N}(0, I)$):
+\begin{mathbox}
+\begin{align}
+    W^{(\ell)} &= M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, & \ell &= 1, 2, 3, 4 \label{eq:b12_reparam_w} \\[0.2em]
+    H^{(1)} &= X W^{(1)} + \mathbf{1}_N \mathbf{b}^{(1)}, & X^{(1)} &= f^{(1)}\!\left(H^{(1)}\right) \in \mathbb{R}^{N \times n_1} \label{eq:b12_l1_fwd} \\[0.2em]
+    H^{(2)} &= X^{(1)} W^{(2)} + \mathbf{1}_N \mathbf{b}^{(2)}, & X^{(2)} &= f^{(2)}\!\left(H^{(2)}\right) \in \mathbb{R}^{N \times n_2} \label{eq:b12_l2_fwd} \\[0.2em]
+    H^{(3)} &= X^{(2)} W^{(3)} + \mathbf{1}_N \mathbf{b}^{(3)}, & X^{(3)} &= f^{(3)}\!\left(H^{(3)}\right) \in \mathbb{R}^{N \times n_3} \label{eq:b12_l3_fwd} \\[0.2em]
+    \hat{Y} &= H^{(4)} = X^{(3)} W^{(4)} + \mathbf{1}_N \mathbf{b}^{(4)} \in \mathbb{R}^{N \times 1} \label{eq:b12_output_fwd} \\[0.2em]
+    \mathcal{L} &= \frac{1}{2N} \sum_{i=1}^{N} \left(y_i - \hat{y}_i\right)^2. \label{eq:b12_output_loss}
+\end{align}
+\end{mathbox}
+
+% -------------------------------------------------------------------------
+\subsection{Variasi Inisialisasi dan Fungsi Aktivasi}
+\label{subsec:eksplorasi_init_aktivasi}
+
+\noindent Eksperimen terkontrol ($1000$ iterasi, $N = 1000$, \textit{seed} $67$, $\eta = 0{,}01$). Parameter yang diinisialisasi untuk $\ell \in \{1, 2, 3, 4\}$: $M^{(\ell)}, \Sigma^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ dan $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$.
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+    \item \textbf{Barisan Aritmetika ($\Delta = 0{,}05$)} ($M^{(\ell)}, \mathbf{b}^{(\ell)}$ kelipatan $0{,}05$; $\Sigma^{(\ell)} = 0{,}1\,M^{(\ell)}$):
+    {\footnotesize \setlength{\arraycolsep}{3.5pt}
+    \begin{align*}
+        M^{(1)} &= \begin{bmatrix}
+            0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 \\
+            0{,}30 & 0{,}35 & 0{,}40 & 0{,}45 & 0{,}50 \\
+            0{,}55 & 0{,}60 & 0{,}65 & 0{,}70 & 0{,}75
+        \end{bmatrix} \\[0.3em]
+        \Sigma^{(1)} &= \begin{bmatrix}
+            0{,}005 & 0{,}010 & 0{,}015 & 0{,}020 & 0{,}025 \\
+            0{,}030 & 0{,}035 & 0{,}040 & 0{,}045 & 0{,}050 \\
+            0{,}055 & 0{,}060 & 0{,}065 & 0{,}070 & 0{,}075
+        \end{bmatrix} \\[0.3em]
+        \mathbf{b}^{(1)} &= \begin{bmatrix} 0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 \end{bmatrix} \\[0.4em]
+        M^{(2)} &= \begin{bmatrix}
+            0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 & 0{,}30 & 0{,}35 \\
+            0{,}40 & 0{,}45 & 0{,}50 & 0{,}55 & 0{,}60 & 0{,}65 & 0{,}70 \\
+            0{,}75 & 0{,}80 & 0{,}85 & 0{,}90 & 0{,}95 & 1{,}00 & 1{,}05 \\
+            1{,}10 & 1{,}15 & 1{,}20 & 1{,}25 & 1{,}30 & 1{,}35 & 1{,}40 \\
+            1{,}45 & 1{,}50 & 1{,}55 & 1{,}60 & 1{,}65 & 1{,}70 & 1{,}75
+        \end{bmatrix} \\[0.3em]
+        \Sigma^{(2)} &= \begin{bmatrix}
+            0{,}005 & 0{,}010 & 0{,}015 & 0{,}020 & 0{,}025 & 0{,}030 & 0{,}035 \\
+            0{,}040 & 0{,}045 & 0{,}050 & 0{,}055 & 0{,}060 & 0{,}065 & 0{,}070 \\
+            0{,}075 & 0{,}080 & 0{,}085 & 0{,}090 & 0{,}095 & 0{,}100 & 0{,}105 \\
+            0{,}110 & 0{,}115 & 0{,}120 & 0{,}125 & 0{,}130 & 0{,}135 & 0{,}140 \\
+            0{,}145 & 0{,}150 & 0{,}155 & 0{,}160 & 0{,}165 & 0{,}170 & 0{,}175
+        \end{bmatrix} \\[0.3em]
+        \mathbf{b}^{(2)} &= \begin{bmatrix} 0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 & 0{,}30 & 0{,}35 \end{bmatrix} \\[0.4em]
+        M^{(3)} &= \begin{bmatrix}
+            0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 \\
+            0{,}30 & 0{,}35 & 0{,}40 & 0{,}45 & 0{,}50 \\
+            0{,}55 & 0{,}60 & 0{,}65 & 0{,}70 & 0{,}75 \\
+            0{,}80 & 0{,}85 & 0{,}90 & 0{,}95 & 1{,}00 \\
+            1{,}05 & 1{,}10 & 1{,}15 & 1{,}20 & 1{,}25 \\
+            1{,}30 & 1{,}35 & 1{,}40 & 1{,}45 & 1{,}50 \\
+            1{,}55 & 1{,}60 & 1{,}65 & 1{,}70 & 1{,}75
+        \end{bmatrix} \\[0.3em]
+        \Sigma^{(3)} &= \begin{bmatrix}
+            0{,}005 & 0{,}010 & 0{,}015 & 0{,}020 & 0{,}025 \\
+            0{,}030 & 0{,}035 & 0{,}040 & 0{,}045 & 0{,}050 \\
+            0{,}055 & 0{,}060 & 0{,}065 & 0{,}070 & 0{,}075 \\
+            0{,}080 & 0{,}085 & 0{,}090 & 0{,}095 & 0{,}100 \\
+            0{,}105 & 0{,}110 & 0{,}115 & 0{,}120 & 0{,}125 \\
+            0{,}130 & 0{,}135 & 0{,}140 & 0{,}145 & 0{,}150 \\
+            0{,}155 & 0{,}160 & 0{,}165 & 0{,}170 & 0{,}175
+        \end{bmatrix} \\[0.3em]
+        \mathbf{b}^{(3)} &= \begin{bmatrix} 0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 \end{bmatrix} \\[0.4em]
+        M^{(4)} &= \begin{bmatrix} 0{,}05 & 0{,}10 & 0{,}15 & 0{,}20 & 0{,}25 \end{bmatrix}^T \\[0.3em]
+        \Sigma^{(4)} &= \begin{bmatrix} 0{,}005 & 0{,}010 & 0{,}015 & 0{,}020 & 0{,}025 \end{bmatrix}^T \\[0.3em]
+        \mathbf{b}^{(4)} &= \begin{bmatrix} 0{,}05 \end{bmatrix}
+    \end{align*}}
+
+    \item \textbf{Distribusi Normal Baku $\mathcal{N}(0, 1)$} ($M^{(\ell)}, \mathbf{b}^{(\ell)} \sim \mathcal{N}(0, 1)$; $\Sigma^{(\ell)} = 0{,}1\,|\mathcal{N}(0, 1)|$; \textit{seed} $67$):
+    {\footnotesize \setlength{\arraycolsep}{3.0pt}
+    \begin{align*}
+        M^{(1)} &= \begin{bmatrix}
+            0{,}9214 & 0{,}7068 & -0{,}6146 & -0{,}6155 & -0{,}0477 \\
+            -0{,}4760 & 0{,}1972 & 1{,}3253 & -1{,}0457 & -0{,}8576 \\
+            -0{,}9765 & 0{,}9300 & -0{,}2950 & 0{,}0490 & 0{,}1062
+        \end{bmatrix} \\[0.3em]
+        \Sigma^{(1)} &= \begin{bmatrix}
+            0{,}0023 & 0{,}0229 & 0{,}0073 & 0{,}1420 & 0{,}1047 \\
+            0{,}1125 & 0{,}1027 & 0{,}0013 & 0{,}0240 & 0{,}0327 \\
+            0{,}0498 & 0{,}0713 & 0{,}0914 & 0{,}0027 & 0{,}0296
+        \end{bmatrix} \\[0.3em]
+        \mathbf{b}^{(1)} &= \begin{bmatrix} 1{,}5960 & 0{,}7226 & 0{,}2107 & -0{,}9491 & 1{,}3771 \end{bmatrix} \\[0.4em]
+        M^{(2)} &= \begin{bmatrix}
+            -0{,}0694 & 0{,}0074 & -0{,}0336 & 0{,}2107 & 0{,}2797 & -1{,}3466 & 0{,}7203 \\
+            1{,}4622 & -0{,}4819 & 0{,}0864 & 1{,}3945 & 2{,}0019 & 0{,}2571 & 0{,}4625 \\
+            -0{,}3604 & 0{,}4038 & -0{,}7702 & -0{,}4711 & -1{,}0272 & -0{,}1381 & -1{,}2145 \\
+            -0{,}6348 & -0{,}0944 & -0{,}0494 & -0{,}9419 & 0{,}3992 & -0{,}2084 & -0{,}1326 \\
+            1{,}6435 & 1{,}3846 & 0{,}1612 & -1{,}4628 & 0{,}0142 & -0{,}9178 & -0{,}7383
+        \end{bmatrix} \\[0.3em]
+        \Sigma^{(2)} &= \begin{bmatrix}
+            0{,}1574 & 0{,}1035 & 0{,}0873 & 0{,}1124 & 0{,}1350 & 0{,}1317 & 0{,}1322 \\
+            0{,}1295 & 0{,}1925 & 0{,}0083 & 0{,}1188 & 0{,}0964 & 0{,}1182 & 0{,}1383 \\
+            0{,}0586 & 0{,}0800 & 0{,}0005 & 0{,}1216 & 0{,}0077 & 0{,}0015 & 0{,}0089 \\
+            0{,}0189 & 0{,}0241 & 0{,}0621 & 0{,}0591 & 0{,}0200 & 0{,}1319 & 0{,}0694 \\
+            0{,}0667 & 0{,}0664 & 0{,}0262 & 0{,}0656 & 0{,}1162 & 0{,}0993 & 0{,}0488
+        \end{bmatrix} \\[0.3em]
+        \mathbf{b}^{(2)} &= \begin{bmatrix} -1{,}7732 & -0{,}3742 & 0{,}4366 & -0{,}4389 & 1{,}5996 & 2{,}3653 & -0{,}6814 \end{bmatrix} \\[0.4em]
+        M^{(3)} &= \begin{bmatrix}
+            0{,}9739 & 1{,}5455 & -0{,}7011 & 0{,}7995 & -1{,}2547 \\
+            -0{,}5261 & 0{,}0976 & 0{,}5940 & 0{,}6408 & 0{,}9613 \\
+            1{,}1935 & 0{,}8586 & 0{,}0596 & -1{,}4114 & -1{,}5327 \\
+            1{,}3591 & -0{,}7372 & 1{,}7587 & -0{,}2676 & 0{,}7788 \\
+            -0{,}9264 & -0{,}6267 & 1{,}5522 & 1{,}1395 & -1{,}9371 \\
+            0{,}4805 & 0{,}6840 & 0{,}6126 & 1{,}1220 & 0{,}3104 \\
+            0{,}7089 & 0{,}5262 & 0{,}2510 & -0{,}7853 & 1{,}3153
+        \end{bmatrix} \\[0.3em]
+        \Sigma^{(3)} &= \begin{bmatrix}
+            0{,}0397 & 0{,}1158 & 0{,}1990 & 0{,}1509 & 0{,}0259 \\
+            0{,}2521 & 0{,}1657 & 0{,}0331 & 0{,}0389 & 0{,}0414 \\
+            0{,}0619 & 0{,}0977 & 0{,}1491 & 0{,}1558 & 0{,}1572 \\
+            0{,}1344 & 0{,}0550 & 0{,}0472 & 0{,}0419 & 0{,}0500 \\
+            0{,}0908 & 0{,}1108 & 0{,}0865 & 0{,}0123 & 0{,}0791 \\
+            0{,}0605 & 0{,}0744 & 0{,}0115 & 0{,}0231 & 0{,}0907 \\
+            0{,}0843 & 0{,}0106 & 0{,}0521 & 0{,}0723 & 0{,}0142
+        \end{bmatrix} \\[0.3em]
+        \mathbf{b}^{(3)} &= \begin{bmatrix} 0{,}9357 & 1{,}2455 & 1{,}0144 & -0{,}1481 & -2{,}1048 \end{bmatrix} \\[0.4em]
+        M^{(4)} &= \begin{bmatrix} 0{,}3347 & -0{,}9379 & -0{,}1591 & -0{,}0706 & 0{,}8039 \end{bmatrix}^T \\[0.3em]
+        \Sigma^{(4)} &= \begin{bmatrix} 0{,}0045 & 0{,}0196 & 0{,}0190 & 0{,}0481 & 0{,}0845 \end{bmatrix}^T \\[0.3em]
+        \mathbf{b}^{(4)} &= \begin{bmatrix} 0{,}2477 \end{bmatrix}
+    \end{align*}}
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Perbandingan Nilai MSE Loss ($\mathcal{L}$)}
+    \label{tab:b12_perbandingan_eksplorasi}
+    \begin{tabular}{l l c c}
+        \toprule
+        \textbf{Inisialisasi} & \textbf{Fungsi Aktivasi} & \textbf{MSE Akhir} & \textbf{Waktu Training} \\
+        \midrule
+        Barisan Aritmetika & Sigmoid--Sigmoid--Sigmoid & $0{,}039201$ & $1501{,}05\text{ ms}$ \\
+        Barisan Aritmetika & Sigmoid--ReLU--Sigmoid & $0{,}039206$ & $1396{,}89\text{ ms}$ \\
+        Barisan Aritmetika & Sigmoid--ReLU--ReLU & $0{,}039206$ & $1209{,}49\text{ ms}$ \\
+        Barisan Aritmetika & ReLU--ReLU--ReLU & $0{,}039206$ & $1001{,}16\text{ ms}$ \\
+        \midrule
+        Normal Baku & Sigmoid--Sigmoid--Sigmoid & $0{,}039000$ & $1959{,}79\text{ ms}$ \\
+        Normal Baku & Sigmoid--ReLU--Sigmoid & $0{,}034868$ & $1868{,}48\text{ ms}$ \\
+        Normal Baku & Sigmoid--ReLU--ReLU & $0{,}029522$ & $1498{,}31\text{ ms}$ \\
+        Normal Baku & ReLU--ReLU--ReLU & $0{,}001445$ & $899{,}03\text{ ms}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% -------------------------------------------------------------------------
+\subsection{Hasil Training Model Terpilih}
+\label{subsec:kurva_training_terpilih}
+
+\noindent Model terpilih: \textbf{ReLU--ReLU--ReLU}, inisialisasi Normal Baku $\mathcal{N}(0, 1)$, $\eta = 0{,}01$, $1000$ iterasi.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec1_mse_loss.png}
+    \caption{Kurva MSE Loss model terpilih ($1000$ iterasi): skala linier (kiri) dan logaritmik (kanan).}
+    \label{fig:b12_mse_loss}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec1_target_vs_pred.png}
+    \caption{Target asli $Y$ vs prediksi $\hat{Y}$ iterasi ke-1000: seluruh $N = 1000$ data (kiri) dan data ke-$101$--$110$ (kanan).}
+    \label{fig:b12_target_vs_pred}
+\end{figure}
+
+% =========================================================================
+% 2. FORWARD PASS 1000 SAMPEL Z^(l) DAN PERSENTIL
+% =========================================================================
+\clearpage
+\section{Forward Pass 1000 Sampel \texorpdfstring{$Z^{(\ell)}$}{Z} dan Persentil}
+\label{sec:formulasi_mc}
+
+\subsection{Forward Pass 1000 Sampel \texorpdfstring{$Z^{(\ell)}$}{Z}}
+\label{subsec:mc_forward}
+
+\noindent Untuk setiap $s \in \{1, 2, \dots, S\}$ dengan $S = 1000$, dibangkitkan $Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ pada lapisan $\ell \in \{1, 2, 3, 4\}$:
+\begin{equation}
+    Z^{(\ell, s)} = \begin{bmatrix}
+        z_{1, 1}^{(\ell, s)} & z_{1, 2}^{(\ell, s)} & \cdots & z_{1, n_\ell}^{(\ell, s)} \\
+        z_{2, 1}^{(\ell, s)} & z_{2, 2}^{(\ell, s)} & \cdots & z_{2, n_\ell}^{(\ell, s)} \\
+        \vdots & \vdots & \ddots & \vdots \\
+        z_{n_{\ell-1}, 1}^{(\ell, s)} & z_{n_{\ell-1}, 2}^{(\ell, s)} & \cdots & z_{n_{\ell-1}, n_\ell}^{(\ell, s)}
+    \end{bmatrix} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \qquad z_{j, k}^{(\ell, s)} \sim \mathcal{N}(0, 1). \label{eq:b12_z_sampling}
+\end{equation}
+\noindent Dengan parameter hasil \textit{training} $\left\{ M^{(\ell)*}, \Sigma^{(\ell)*}, \mathbf{b}^{(\ell)*} \right\}_{\ell=1}^{4}$, \textit{forward pass} ke-$s$ dirumuskan sebagai:
+\begin{mathbox}
+\begin{align}
+    W^{(\ell, s)} &= M^{(\ell)*} + \Sigma^{(\ell)*} \odot Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, & \ell &= 1, 2, 3, 4 \label{eq:b12_mc_w} \\[0.2em]
+    H^{(1, s)} &= X W^{(1, s)} + \mathbf{1}_N \mathbf{b}^{(1)*}, & X^{(1, s)} &= \text{ReLU}\!\left(H^{(1, s)}\right) \in \mathbb{R}^{N \times n_1} \label{eq:b12_mc_l1} \\[0.2em]
+    H^{(2, s)} &= X^{(1, s)} W^{(2, s)} + \mathbf{1}_N \mathbf{b}^{(2)*}, & X^{(2, s)} &= \text{ReLU}\!\left(H^{(2, s)}\right) \in \mathbb{R}^{N \times n_2} \label{eq:b12_mc_l2} \\[0.2em]
+    H^{(3, s)} &= X^{(2, s)} W^{(3, s)} + \mathbf{1}_N \mathbf{b}^{(3)*}, & X^{(3, s)} &= \text{ReLU}\!\left(H^{(3, s)}\right) \in \mathbb{R}^{N \times n_3} \label{eq:b12_mc_l3} \\[0.2em]
+    \hat{Y}^{(s)} &= H^{(4, s)} = X^{(3, s)} W^{(4, s)} + \mathbf{1}_N \mathbf{b}^{(4)*} \in \mathbb{R}^{N \times 1} \label{eq:b12_mc_l4} \\[0.2em]
+    \mathcal{L}^{(s)} &= \frac{1}{2N} \sum_{i=1}^{N} \left(y_i - \hat{y}_i^{(s)}\right)^2. \label{eq:b12_mc_loss}
+\end{align}
+\end{mathbox}
+
+\subsection{Rata-rata, Standar Deviasi, dan Persentil}
+\label{subsec:statistik_persentil}
+
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+    \item \textbf{Rata-rata dan Simpangan Baku Sampel}:
+    \begin{equation}
+        \bar{\hat{y}}_{i} = \frac{1}{S} \sum_{s=1}^{S} \hat{y}_{i}^{(s)}, \qquad s_{\hat{y}, i} = \sqrt{\frac{1}{S - 1} \sum_{s=1}^{S} \left( \hat{y}_{i}^{(s)} - \bar{\hat{y}}_{i} \right)^2}. \label{eq:b12_mean_std_mc}
+    \end{equation}
+    \item \textbf{Letak dan Nilai Persentil Data Tunggal ($P_{q, i}$)}:
+    Urutkan $\hat{y}_{i}^{(1)}, \dots, \hat{y}_{i}^{(S)}$ menjadi $u_1 \le u_2 \le \dots \le u_S$. Dengan $r = \frac{q}{100}(S + 1) = m + d$ ($m = \lfloor r \rfloor$, $d = r - m \in [0, 1)$):
+    \begin{equation}
+        P_{q, i} = u_m + d\,(u_{m+1} - u_m). \label{eq:b12_rumus_persentil}
+    \end{equation}
+    Untuk $S = 1000$ ($S + 1 = 1001$):
+    \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parsep}{0pt}
+        \item $q = 2{,}5 \implies r = 25{,}025 \implies P_{2{,}5, i} = u_{25} + 0{,}025\,(u_{26} - u_{25})$
+        \item $q = 12{,}5 \implies r = 125{,}125 \implies P_{12{,}5, i} = u_{125} + 0{,}125\,(u_{126} - u_{125})$
+        \item $q = 50 \implies r = 500{,}50 \implies P_{50, i} = u_{500} + 0{,}50\,(u_{501} - u_{500})$
+        \item $q = 87{,}5 \implies r = 875{,}875 \implies P_{87{,}5, i} = u_{875} + 0{,}875\,(u_{876} - u_{875})$
+        \item $q = 97{,}5 \implies r = 975{,}975 \implies P_{97{,}5, i} = u_{975} + 0{,}975\,(u_{976} - u_{975})$
+    \end{itemize}
+    \item \textbf{Pita Ketidakpastian $75\%$ dan $95\%$}:
+    \begin{equation}
+        \left[ P_{12{,}5, i},\; P_{87{,}5, i} \right], \qquad \left[ P_{2{,}5, i},\; P_{97{,}5, i} \right]. \label{eq:b12_band_interval}
+    \end{equation}
+\end{enumerate}
+
+% =========================================================================
+% 3. HASIL PEMETAAN SKALAR R^3 -> R^1
+% =========================================================================
+\clearpage
+\section{Hasil Prediksi dan Ketidakpastian}
+\label{sec:hasil_r3_r1}
+
+\subsection{Parameter Hasil Training}
+\label{subsec:params_r1}
+
+{\footnotesize \setlength{\arraycolsep}{3.0pt}
+\begin{align*}
+    M^{(1)*} &= \begin{bmatrix}
+        0{,}9781 & 0{,}3355 & -0{,}5242 & -0{,}6155 & -0{,}1516 \\
+        -0{,}3636 & -0{,}0725 & 1{,}3853 & -1{,}0457 & -0{,}8916 \\
+        -0{,}8384 & 0{,}6219 & -0{,}2374 & 0{,}0490 & -0{,}0091
+    \end{bmatrix} \\[0.3em]
+    \Sigma^{(1)*} &= \begin{bmatrix}
+        -0{,}0058 & 0{,}0004 & 0{,}0154 & 0{,}1420 & 0{,}0337 \\
+        0{,}0465 & 0{,}0034 & 0{,}0093 & 0{,}0240 & 0{,}0394 \\
+        0{,}0292 & -0{,}0150 & 0{,}0888 & 0{,}0027 & 0{,}0978
+    \end{bmatrix} \\[0.3em]
+    \mathbf{b}^{(1)*} &= \begin{bmatrix} 1{,}7700 & 0{,}0313 & 0{,}3880 & -0{,}9491 & 1{,}1702 \end{bmatrix} \\[0.4em]
+    M^{(2)*} &= \begin{bmatrix}
+        -0{,}2903 & -0{,}1623 & 0{,}1373 & 0{,}1166 & -0{,}0785 & -1{,}4903 & 0{,}7606 \\
+        1{,}2510 & -0{,}6081 & 0{,}1718 & 1{,}3263 & 1{,}7659 & 0{,}0849 & 0{,}4884 \\
+        -0{,}4218 & 0{,}3213 & -0{,}7045 & -0{,}5120 & -1{,}1062 & -0{,}2636 & -1{,}2067 \\
+        -0{,}6348 & -0{,}0944 & -0{,}0494 & -0{,}9419 & 0{,}3992 & -0{,}2084 & -0{,}1326 \\
+        1{,}4744 & 1{,}2749 & 0{,}2458 & -1{,}4803 & -0{,}1834 & -1{,}0100 & -0{,}7179
+    \end{bmatrix} \\[0.3em]
+    \Sigma^{(2)*} &= \begin{bmatrix}
+        -0{,}0243 & 0{,}0322 & 0{,}0100 & 0{,}1534 & -0{,}0003 & 0{,}0988 & 0{,}1556 \\
+        -0{,}0632 & 0{,}1217 & 0{,}0744 & 0{,}1317 & 0{,}0716 & -0{,}0302 & 0{,}1628 \\
+        0{,}1239 & 0{,}0847 & 0{,}0190 & 0{,}0886 & 0{,}0012 & 0{,}0836 & 0{,}0114 \\
+        0{,}0189 & 0{,}0241 & 0{,}0621 & 0{,}0591 & 0{,}0200 & 0{,}1319 & 0{,}0694 \\
+        -0{,}0997 & 0{,}1377 & 0{,}0110 & 0{,}0672 & -0{,}0027 & 0{,}0767 & 0{,}0571
+    \end{bmatrix} \\[0.3em]
+    \mathbf{b}^{(2)*} &= \begin{bmatrix} -1{,}9341 & -0{,}5026 & 0{,}5527 & -0{,}4978 & 1{,}3792 & 2{,}2220 & -0{,}6581 \end{bmatrix} \\[0.4em]
+    M^{(3)*} &= \begin{bmatrix}
+        0{,}9985 & 1{,}3906 & -0{,}7791 & 0{,}7040 & -1{,}2547 \\
+        -0{,}5260 & 0{,}0545 & 0{,}5655 & 0{,}5829 & 0{,}9613 \\
+        1{,}1741 & 0{,}8579 & 0{,}0334 & -1{,}4607 & -1{,}5327 \\
+        1{,}3499 & -0{,}7583 & 1{,}7259 & -0{,}2991 & 0{,}7788 \\
+        -0{,}9289 & -0{,}9537 & 1{,}2440 & 0{,}6096 & -1{,}9371 \\
+        0{,}4827 & 0{,}6600 & 0{,}5868 & 1{,}0772 & 0{,}3104 \\
+        0{,}7036 & 0{,}5204 & 0{,}2322 & -0{,}8111 & 1{,}3153
+    \end{bmatrix} \\[0.3em]
+    \Sigma^{(3)*} &= \begin{bmatrix}
+        0{,}0671 & -0{,}1547 & 0{,}1757 & 0{,}1011 & 0{,}0259 \\
+        0{,}2358 & 0{,}1491 & 0{,}0370 & 0{,}0608 & 0{,}0414 \\
+        0{,}0452 & 0{,}0309 & 0{,}1322 & 0{,}1207 & 0{,}1572 \\
+        0{,}1214 & 0{,}0723 & 0{,}0443 & 0{,}0276 & 0{,}0500 \\
+        0{,}0388 & -0{,}0088 & 0{,}1888 & 0{,}0091 & 0{,}0791 \\
+        0{,}0620 & 0{,}0585 & 0{,}0165 & 0{,}1055 & 0{,}0907 \\
+        0{,}0824 & 0{,}0165 & 0{,}0549 & 0{,}0664 & 0{,}0142
+    \end{bmatrix} \\[0.3em]
+    \mathbf{b}^{(3)*} &= \begin{bmatrix} 0{,}9462 & 1{,}1229 & 0{,}9382 & -0{,}3449 & -2{,}1048 \end{bmatrix} \\[0.4em]
+    M^{(4)*} &= \begin{bmatrix} 0{,}2840 & -0{,}6585 & 0{,}1345 & 0{,}3528 & 0{,}8039 \end{bmatrix}^T \\[0.3em]
+    \Sigma^{(4)*} &= \begin{bmatrix} -0{,}0001 & 0{,}0018 & -0{,}0035 & -0{,}2982 & 0{,}0845 \end{bmatrix}^T \\[0.3em]
+    \mathbf{b}^{(4)*} &= \begin{bmatrix} 0{,}3560 \end{bmatrix}
+\end{align*}}
+
+\subsection{Statistik dan Persentil Prediksi}
+\label{subsec:tabel_r1}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \caption{Statistik dan Persentil Prediksi ($S = 1000$ Sampel $Z^{(\ell)} \sim \mathcal{N}(0, 1)$, $10$ Data Pertama).}
+    \label{tab:b12_persentil_r1}
+    \begin{tabularx}{\textwidth}{c *{8}{>{\centering\arraybackslash}X}}
+        \toprule
+        \textbf{Data} & $y_i$ & $\bar{\hat{y}}_i$ & $s_{\hat{y}, i}$ & $P_{2{,}5}$ & $P_{12{,}5}$ & $P_{50}$ & $P_{87{,}5}$ & $P_{97{,}5}$ \\
+        \midrule
+        $i = 1$  & $0{,}5640$ & $0{,}5329$ & $0{,}0715$ & $0{,}4096$ & $0{,}4533$ & $0{,}5295$ & $0{,}6115$ & $0{,}6970$ \\
+        $i = 2$  & $0{,}4568$ & $0{,}5309$ & $0{,}0812$ & $0{,}3665$ & $0{,}4323$ & $0{,}5356$ & $0{,}6205$ & $0{,}6856$ \\
+        $i = 3$  & $0{,}4051$ & $0{,}3233$ & $0{,}0924$ & $0{,}1666$ & $0{,}2398$ & $0{,}3148$ & $0{,}4070$ & $0{,}5663$ \\
+        $i = 4$  & $0{,}2505$ & $0{,}1837$ & $0{,}0599$ & $0{,}0753$ & $0{,}1239$ & $0{,}1823$ & $0{,}2373$ & $0{,}3160$ \\
+        $i = 5$  & $0{,}1818$ & $0{,}2325$ & $0{,}0601$ & $0{,}1081$ & $0{,}1589$ & $0{,}2390$ & $0{,}2968$ & $0{,}3459$ \\
+        $i = 6$  & $0{,}1069$ & $0{,}1762$ & $0{,}0622$ & $0{,}0460$ & $0{,}1002$ & $0{,}1815$ & $0{,}2424$ & $0{,}2920$ \\
+        $i = 7$  & $0{,}1157$ & $0{,}1676$ & $0{,}0461$ & $0{,}0696$ & $0{,}1122$ & $0{,}1707$ & $0{,}2159$ & $0{,}2498$ \\
+        $i = 8$  & $0{,}7819$ & $0{,}7779$ & $0{,}0940$ & $0{,}6113$ & $0{,}6794$ & $0{,}7719$ & $0{,}8702$ & $0{,}9755$ \\
+        $i = 9$  & $0{,}4654$ & $0{,}5006$ & $0{,}0677$ & $0{,}3666$ & $0{,}4183$ & $0{,}5050$ & $0{,}5754$ & $0{,}6296$ \\
+        $i = 10$ & $0{,}5498$ & $0{,}5138$ & $0{,}0825$ & $0{,}3839$ & $0{,}4298$ & $0{,}5052$ & $0{,}5932$ & $0{,}7184$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\clearpage
+\subsection{Pita Ketidakpastian dan Konvergensi Persentil}
+\label{subsec:vis_r1}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec2_lintasan.png}
+    \caption{Prediksi $1000$ Sampel $Z$ dengan Plot $50$ Lintasan Sampel Acak (Penuh vs Close-Up $i = 101$--$110$).}
+    \label{fig:b12_lintasan}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec2_pita75.png}
+    \caption{Prediksi $1000$ Sampel $Z$ + $50$ Lintasan Acak dengan Pita Ketidakpastian $75\%$ ($P_{12{,}5} - P_{87{,}5}$).}
+    \label{fig:b12_pita75}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec2_pita95.png}
+    \caption{Prediksi $1000$ Sampel $Z$ + $50$ Lintasan Acak dengan Pita Ketidakpastian $95\%$ ($P_{2{,}5} - P_{97{,}5}$).}
+    \label{fig:b12_pita95}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec2_conv_rep.png}
+    \caption{Perubahan Persentil Atas dan Bawah Pita $75\%$ ($P_{12{,}5}, P_{87{,}5}$) dan $95\%$ ($P_{2{,}5}, P_{97{,}5}$) Tiap Iterasi Sampel $Z$ pada 4 Titik Representatif ($i = 1, 250, 500, 1000$).}
+    \label{fig:b12_conv_rep}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec2_conv_global.png}
+    \caption{Perubahan Rata-rata Persentil Atas/Bawah (Kiri) dan Rata-rata Lebar Pita $75\%$ \& $95\%$ (Kanan) Tiap Iterasi Sampel $Z$ ($N = 1000$ Data).}
+    \label{fig:b12_conv_global}
+\end{figure}
+
+% =========================================================================
+% 4. EVALUASI WAKTU KOMPUTASI
+% =========================================================================
+\section{Waktu Komputasi}
+\label{sec:waktu_komputasi}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Waktu Komputasi (\textit{Execution Time}) \textit{Training}, Forward Pass $1000$ Sampel $Z^{(\ell)}$, dan Perhitungan Persentil.}
+    \label{tab:b12_waktu_komputasi}
+    \begin{tabularx}{\textwidth}{l >{\centering\arraybackslash}X}
+        \toprule
+        \textbf{Tahapan Komputasi} & \textbf{Waktu Proses} \\
+        \midrule
+        1. Waktu Training ($1000$ Iterasi, Forward + Backward) & $899{,}03\text{ ms}$ ($0{,}8990\text{ s}$) \\
+        2. Waktu Forward Pass $S = 1000$ Sampel $Z^{(\ell)}$ & $227{,}52\text{ ms}$ ($0{,}2275\text{ s}$) \\
+        \quad $\hookrightarrow$ Rata-rata per $1\times$ Forward Pass & $0{,}2275\text{ ms / pass}$ \\
+        3. Waktu Perhitungan Statistik ($\bar{\hat{y}}_i, s_{\hat{y}, i}$) \& Persentil & $1066{,}81\text{ ms}$ ($1{,}0668\text{ s}$) \\
+        \midrule
+        Total Waktu Forward Pass $1000$ Sampel + Persentil & $1294{,}34\text{ ms}$ ($1{,}2943\text{ s}$) \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+% =========================================================================
+% 5. TESTING: INTERPOLASI DAN EKSTRAPOLASI
+% =========================================================================
+\clearpage
+\section{Testing: Interpolasi dan Ekstrapolasi}
+\label{sec:testing_interp_ekstrap}
+
+\subsection{Himpunan dan Data Testing}
+\label{subsec:himpunan_data_testing}
+
+\noindent Domain \textit{training} model adalah $D_{\text{train}} = [0, 1]^3 = \left\{(x_1, x_2, x_3) \in \mathbb{R}^3 \mid 0 \le x_j \le 1,\; j = 1, 2, 3\right\}$. \textit{Testing} dilakukan dengan parameter hasil \textit{training} yang dibekukan (\textit{forward pass} saja, $S = 1000$ sampel $Z$) pada dua himpunan data \textit{testing} (\textit{seed} $2026$):
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+    \item \textbf{Himpunan Interpolasi ($5$ data)}: $D_{\text{interp}} = [0, 1]^3$ ($x_{i,j} \sim \mathcal{U}(0, 1)$, di dalam domain \textit{training}).
+    \item \textbf{Himpunan Ekstrapolasi ($5$ data)}: $D_{\text{ekstrap}} = [-0{,}2,\; 0)^3 \cup (1,\; 1{,}2]^3 \cup \{(3, 3, 3)\}$ ($2$ data di $[-0{,}2,\; 0)^3$, $2$ data di $(1,\; 1{,}2]^3$, dan $1$ data jauh di $(3, 3, 3)$).
+\end{itemize}
+{\footnotesize \setlength{\arraycolsep}{4.0pt}
+\begin{align*}
+    X_{\text{interp}} &= \begin{bmatrix}
+        0{,}2193 & 0{,}4130 & 0{,}9766 \\
+        0{,}0889 & 0{,}4793 & 0{,}9876 \\
+        0{,}1981 & 0{,}9117 & 0{,}5583 \\
+        0{,}7832 & 0{,}3025 & 0{,}3973 \\
+        0{,}2960 & 0{,}8941 & 0{,}0482
+    \end{bmatrix} \\[0.4em]
+    X_{\text{ekstrap}} &= \begin{bmatrix}
+        -0{,}0241 & -0{,}0634 & -0{,}0959 \\
+        -0{,}1066 & -0{,}1485 & -0{,}0984 \\
+        1{,}0405 & 1{,}1342 & 1{,}1484 \\
+        1{,}1709 & 1{,}0169 & 1{,}0340 \\
+        3{,}0000 & 3{,}0000 & 3{,}0000
+    \end{bmatrix}
+\end{align*}}
+
+\subsection{Testing Interpolasi}
+\label{subsec:hasil_interp}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \caption{Statistik dan Persentil Prediksi \textit{Testing} Interpolasi ($D_{\text{interp}} = [0, 1]^3$, $S = 1000$ Sampel $Z$).}
+    \label{tab:b12_testing_interp}
+    \begin{tabularx}{\textwidth}{c *{8}{>{\centering\arraybackslash}X}}
+        \toprule
+        \textbf{Data} & $y_i$ & $\bar{\hat{y}}_i$ & $s_{\hat{y}, i}$ & $P_{2{,}5}$ & $P_{12{,}5}$ & $P_{50}$ & $P_{87{,}5}$ & $P_{97{,}5}$ \\
+        \midrule
+        $i = 1$ & $0{,}7671$ & $0{,}7714$ & $0{,}0732$ & $0{,}6226$ & $0{,}6901$ & $0{,}7718$ & $0{,}8468$ & $0{,}9190$ \\
+        $i = 2$ & $0{,}6907$ & $0{,}7185$ & $0{,}1133$ & $0{,}5166$ & $0{,}5986$ & $0{,}7136$ & $0{,}8304$ & $1{,}0056$ \\
+        $i = 3$ & $0{,}2722$ & $0{,}1823$ & $0{,}0438$ & $0{,}0979$ & $0{,}1364$ & $0{,}1822$ & $0{,}2289$ & $0{,}2705$ \\
+        $i = 4$ & $0{,}6187$ & $0{,}6472$ & $0{,}0700$ & $0{,}5048$ & $0{,}5681$ & $0{,}6475$ & $0{,}7222$ & $0{,}7919$ \\
+        $i = 5$ & $-0{,}0817$ & $0{,}0018$ & $0{,}0209$ & $-0{,}0571$ & $-0{,}0194$ & $0{,}0086$ & $0{,}0161$ & $0{,}0263$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec5_interp_pita.png}
+    \caption{\textit{Testing} Interpolasi ($5$ data, $S = 1000$ sampel $Z$): Pita Ketidakpastian $75\%$ (kiri) dan $95\%$ (kanan).}
+    \label{fig:b12_sec5_interp_pita}
+\end{figure}
+
+\subsection{Testing Ekstrapolasi}
+\label{subsec:hasil_extrap}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \caption{Statistik dan Persentil Prediksi \textit{Testing} Ekstrapolasi ($i = 1, 2 \in [-0{,}2, 0)^3$; $i = 3, 4 \in (1, 1{,}2]^3$; $i = 5$ di $(3, 3, 3)$; $S = 1000$ Sampel $Z$).}
+    \label{tab:b12_testing_extrap}
+    \begin{tabularx}{\textwidth}{c *{8}{>{\centering\arraybackslash}X}}
+        \toprule
+        \textbf{Data} & $y_i$ & $\bar{\hat{y}}_i$ & $s_{\hat{y}, i}$ & $P_{2{,}5}$ & $P_{12{,}5}$ & $P_{50}$ & $P_{87{,}5}$ & $P_{97{,}5}$ \\
+        \midrule
+        $i = 1$ & $-0{,}0698$ & $0{,}0576$ & $0{,}1142$ & $-0{,}1677$ & $-0{,}0786$ & $0{,}0617$ & $0{,}1801$ & $0{,}2807$ \\
+        $i = 2$ & $-0{,}0875$ & $0{,}0689$ & $0{,}1260$ & $-0{,}1755$ & $-0{,}0776$ & $0{,}0720$ & $0{,}2057$ & $0{,}3158$ \\
+        $i = 3$ & $1{,}0988$ & $1{,}0779$ & $0{,}2004$ & $0{,}7060$ & $0{,}8596$ & $1{,}0658$ & $1{,}3040$ & $1{,}4909$ \\
+        $i = 4$ & $1{,}1076$ & $1{,}0597$ & $0{,}1730$ & $0{,}7515$ & $0{,}8763$ & $1{,}0488$ & $1{,}2669$ & $1{,}4451$ \\
+        $i = 5$ & $3{,}0000$ & $2{,}3452$ & $0{,}6282$ & $1{,}2446$ & $1{,}6626$ & $2{,}3175$ & $3{,}0589$ & $3{,}6127$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{b12_sec5_extrap_pita.png}
+    \caption{\textit{Testing} Ekstrapolasi ($5$ data, $S = 1000$ sampel $Z$): Pita Ketidakpastian $75\%$ (kiri) dan $95\%$ (kanan).}
+    \label{fig:b12_sec5_extrap_pita}
+\end{figure}
+
+\subsection{Perbandingan Interpolasi dan Ekstrapolasi}
+\label{subsec:perbandingan_interp_ekstrap}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \caption{Ringkasan Perbandingan \textit{Testing} Interpolasi dan Ekstrapolasi ($S = 1000$ Sampel $Z$).}
+    \label{tab:b12_perbandingan_testing}
+    \begin{tabularx}{\textwidth}{l l *{4}{>{\centering\arraybackslash}X}}
+        \toprule
+        \textbf{Skenario} & \textbf{Himpunan $\mathbf{x}$} & \textbf{MSE ($\bar{\hat{Y}}$)} & \textbf{Cakupan $75\%$} & \textbf{Cakupan $95\%$} & \textbf{Waktu Proses} \\
+        \midrule
+        Interpolasi & $[0, 1]^3$ & $0{,}001666$ & $60\%$ & $60\%$ & $108{,}42\text{ ms}$ \\
+        Ekstrapolasi & $[-0{,}2, 0)^3 \cup (1, 1{,}2]^3 \cup \{(3,3,3)\}$ & $0{,}047212$ & $80\%$ & $100\%$ & $91{,}33\text{ ms}$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\end{document}
