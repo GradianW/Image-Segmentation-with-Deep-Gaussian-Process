@@ -1,0 +1,284 @@
+\documentclass[11pt,a4paper]{article}
+
+% =========================================================================
+% PAKET-PAKET UTAMA
+% =========================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{bm}              % Notasi tebal untuk vektor & matriks
+\usepackage{geometry}
+\geometry{top=2.0cm, bottom=2.0cm, left=2.0cm, right=2.0cm}
+\usepackage{graphicx}
+\usepackage{booktabs}        % Tabel profesional
+\usepackage{tabularx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{mdframed}        % Kotak highlight untuk definisi
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black,
+    pdfencoding=auto,
+    psdextra
+}
+\pdfstringdefDisableCommands{%
+  \def\boldsymbol#1{#1}%
+  \def\bm#1{#1}%
+  \def\mathbf#1{#1}%
+}
+
+% Lingkungan Teorema & Definisi
+\theoremstyle{plain}
+\newtheorem{teorema}{Teorema}[section]
+\newtheorem{claim}{Claim}[section]
+
+\theoremstyle{definition}
+\newtheorem{definisi}{Definisi}[section]
+
+\theoremstyle{remark}
+\newtheorem{catatan}{Catatan}[section]
+
+% Definisi warna kustom untuk kotak
+\definecolor{dgpblue}{RGB}{26, 82, 118}
+\definecolor{dgpred}{RGB}{148, 49, 38}
+
+\newmdenv[
+    linecolor=dgpblue,
+    outerlinewidth=1.2pt,
+    roundcorner=4pt,
+    innertopmargin=6pt,
+    innerbottommargin=6pt,
+    innerrightmargin=10pt,
+    innerleftmargin=10pt,
+    backgroundcolor=blue!2,
+    nobreak=true
+]{mathbox}
+
+% Format nama pembuktian
+\addto\captionsindonesian{\renewcommand{\proofname}{Proof}}
+\renewcommand{\proofname}{Proof}
+
+% Path direktori gambar
+\graphicspath{{figures/}}
+
+% =========================================================================
+% INFORMASI DOKUMEN
+% =========================================================================
+\title{
+    \vspace{-1.6cm}
+    \textbf{\Large BIMBINGAN TUGAS AKHIR \#13} \\[0.2em]
+}
+\author{}
+\date{\vspace{-0.6cm} Selasa, 8 Desember 2026}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.1cm}
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\setlength{\abovedisplayshortskip}{1pt}
+\setlength{\belowdisplayshortskip}{1pt}
+
+% =========================================================================
+% 1. DATASET CITRA OXFORD-IIIT PET
+% =========================================================================
+\section{Dataset Citra Oxford-IIIT Pet}
+\label{sec:dataset_oxford}
+
+\noindent Dataset \textit{Oxford-IIIT Pet} terbagi ke dalam himpunan latih dan himpunan uji dengan resolusi seragam $H = 512$ dan $W = 512$ ($N_{\text{img}} = H W = 262{.}144$ piksel/citra):
+\begin{equation}
+    \mathcal{D}_{\text{train}} = \left\{ \left( I^{(m)},\; G^{(m)} \right) \right\}_{m=1}^{M_{\text{train}}}, \qquad
+    \mathcal{D}_{\text{test}} = \left\{ \left( I^{(*m)},\; G^{(*m)} \right) \right\}_{m=1}^{M_{\text{test}}}, \label{eq:b13_ox_dataset}
+\end{equation}
+dengan $M_{\text{train}} = 1024$ dan $M_{\text{test}} = 256$. Untuk setiap koordinat piksel $(u, v) \in \{1, \dots, H\} \times \{1, \dots, W\}$:
+\begin{align}
+    I^{(m)} &\in \{0, 1, \dots, 255\}^{H \times W \times 3}, & I^{(m)}_{u, v} &= \left( R^{(m)}_{u, v},\; G^{(m)}_{u, v},\; B^{(m)}_{u, v} \right) \in \{0, \dots, 255\}^3, \label{eq:b13_ox_img} \\
+    G^{(m)} &\in \{0, 1, \dots, 255\}^{H \times W}, & G^{(m)}_{u, v} &\in \{0, \dots, 255\} \quad (\text{\textit{ground truth mask}}). \label{eq:b13_ox_mask}
+\end{align}
+
+% =========================================================================
+% 2. TRANSFORMASI CITRA KE FITUR PIKSEL RGB DAN TARGET
+% =========================================================================
+\section{Transformasi Citra ke Fitur Piksel RGB dan Target}
+\label{sec:transformasi_fitur}
+
+\noindent Setiap piksel pada posisi $(u, v)$ dipetakan menjadi vektor fitur RGB ternormalisasi ($D = 3$) dan target biner ($\tau = 127$):
+\begin{mathbox}
+\begin{align}
+    \mathbf{x}^{(m)}_{u, v} &= \begin{bmatrix} r^{(m)}_{u, v} & g^{(m)}_{u, v} & b^{(m)}_{u, v} \end{bmatrix} = \frac{1}{255} \begin{bmatrix} R^{(m)}_{u, v} & G^{(m)}_{u, v} & B^{(m)}_{u, v} \end{bmatrix} \in [0, 1]^3, \label{eq:b13_ox_norm} \\
+    y^{(m)}_{u, v} &= \begin{cases}
+        1, & G^{(m)}_{u, v} > 127 \quad (\text{Object}), \\
+        0, & G^{(m)}_{u, v} \le 127 \quad (\text{Background}).
+    \end{cases} \label{eq:b13_ox_bin}
+\end{align}
+\end{mathbox}
+
+\noindent Kisi dua dimensi $(u, v)$ diratakan secara \textit{row-major} melalui bijeksi $\phi : \{1, \dots, H\} \times \{1, \dots, W\} \to \{1, \dots, N_{\text{img}}\}$:
+\begin{equation}
+    p = \phi(u, v) = (u - 1) W + v, \qquad \phi^{-1}(p) = \left( \left\lfloor \frac{p - 1}{W} \right\rfloor + 1,\; \big((p - 1) \bmod W\big) + 1 \right), \label{eq:b13_ox_bijeksi}
+\end{equation}
+sehingga citra ke-$m$ direpresentasikan sebagai matriks fitur $X^{(m)} \in [0, 1]^{262{.}144 \times 3}$ dan vektor target $\mathbf{y}^{(m)} \in \{0, 1\}^{262{.}144 \times 1}$:
+\begin{equation}
+    X^{(m)} = \begin{bmatrix}
+        \mathbf{x}^{(m)}_{\phi^{-1}(1)} \\
+        \mathbf{x}^{(m)}_{\phi^{-1}(2)} \\
+        \vdots \\
+        \mathbf{x}^{(m)}_{\phi^{-1}(N_{\text{img}})}
+    \end{bmatrix}
+    = \begin{bmatrix}
+        r^{(m)}_{1, 1} & g^{(m)}_{1, 1} & b^{(m)}_{1, 1} \\
+        r^{(m)}_{1, 2} & g^{(m)}_{1, 2} & b^{(m)}_{1, 2} \\
+        \vdots & \vdots & \vdots \\
+        r^{(m)}_{512, 512} & g^{(m)}_{512, 512} & b^{(m)}_{512, 512}
+    \end{bmatrix},
+    \qquad
+    \mathbf{y}^{(m)} = \begin{bmatrix}
+        y^{(m)}_{1, 1} \\
+        y^{(m)}_{1, 2} \\
+        \vdots \\
+        y^{(m)}_{512, 512}
+    \end{bmatrix}. \label{eq:b13_ox_flat}
+\end{equation}
+
+\noindent Ilustrasi transformasi~\eqref{eq:b13_ox_norm}--\eqref{eq:b13_ox_flat} pada contoh mini $2 \times 2$ ($N_{\text{img}} = 4$):
+{\small
+\begin{equation*}
+    I = \begin{bmatrix}
+        (51, 102, 153) & (204, 51, 102) \\
+        (255, 153, 51) & (0, 255, 51)
+    \end{bmatrix}, \;\;
+    G = \begin{bmatrix}
+        0 & 255 \\
+        250 & 12
+    \end{bmatrix}
+    \;\longrightarrow\;
+    X = \begin{bmatrix}
+        0{,}2 & 0{,}4 & 0{,}6 \\
+        0{,}8 & 0{,}2 & 0{,}4 \\
+        1{,}0 & 0{,}6 & 0{,}2 \\
+        0{,}0 & 1{,}0 & 0{,}2
+    \end{bmatrix}, \;\;
+    \mathbf{y} = \begin{bmatrix}
+        0 \\ 1 \\ 1 \\ 0
+    \end{bmatrix}.
+\end{equation*}
+}
+
+% =========================================================================
+% 3. KONSTRUKSI MATRIKS LATIH, MASUKAN DNN, DAN REKONSTRUKSI UJI
+% =========================================================================
+\section{Konstruksi Matriks Latih, Masukan DNN, dan Rekonstruksi Uji}
+\label{sec:konstruksi_dan_dnn}
+
+\noindent Seluruh piksel dari $M_{\text{train}} = 1024$ citra latih ditumpuk secara vertikal tanpa \textit{subsampling} ($N = M_{\text{train}} HW = 268{.}435{.}456$):
+\begin{equation}
+    X_{\text{train}} = \begin{bmatrix}
+        X^{(1)} \\
+        X^{(2)} \\
+        \vdots \\
+        X^{(1024)}
+    \end{bmatrix} \in [0, 1]^{N \times 3},
+    \qquad
+    Y_{\text{train}} = \begin{bmatrix}
+        \mathbf{y}^{(1)} \\
+        \mathbf{y}^{(2)} \\
+        \vdots \\
+        \mathbf{y}^{(1024)}
+    \end{bmatrix} \in \{0, 1\}^{N \times 1}. \label{eq:b13_ox_concat}
+\end{equation}
+
+\noindent Matriks $X_{\text{train}}$ langsung menjadi masukan $X^{(0)}$ pada DNN berbobot Normal ($3 \to 5 \to 7 \to 5 \to 1$, aktivasi \textit{ReLU--ReLU--ReLU--Sigmoid}):
+\begin{mathbox}
+\begin{align}
+    X^{(0)} &= X_{\text{train}} \in [0, 1]^{N \times 3}, \qquad W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \label{eq:b13_ox_dnn_in} \\
+    H^{(\ell)} &= X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)}, \qquad X^{(\ell)} = \mathrm{ReLU}\!\left( H^{(\ell)} \right), \qquad \ell = 1, 2, 3, \label{eq:b13_ox_dnn_hid} \\
+    H^{(4)} &= X^{(3)} W^{(4)} + \mathbf{1}_N \mathbf{b}^{(4)}, \qquad \hat{Y} = f_{\mathrm{sig}}\!\left( H^{(4)} \right) \in (0, 1)^{N \times 1}. \label{eq:b13_ox_dnn_out}
+\end{align}
+\end{mathbox}
+
+\noindent Pada tahap pengujian, setiap citra uji $m_* \in \{1, \dots, 256\}$ ditransformasikan melalui~\eqref{eq:b13_ox_norm}--\eqref{eq:b13_ox_flat} menjadi $X_* \in [0, 1]^{262{.}144 \times 3}$. Dari $S$ realisasi \textit{forward pass} $Z^{(\ell, s)} \sim \mathcal{N}(\mathbf{0}, I)$, diperoleh rata-rata prediksi $\bar{\hat{y}}_p$ dan simpangan baku $s_{\hat{y}, p}$, lalu direkonstruksi kembali ke kisi $512 \times 512$ via $\phi(u, v)$:
+\begin{equation}
+    \hat{c}_p = \begin{cases}
+        1, & \bar{\hat{y}}_p \ge 0{,}5, \\
+        0, & \bar{\hat{y}}_p < 0{,}5,
+    \end{cases} \qquad
+    \hat{C}_{u, v} = \hat{c}_{\phi(u, v)} \in \{0, 1\}^{512 \times 512}, \qquad
+    U_{u, v} = s_{\hat{y},\; \phi(u, v)} \in \mathbb{R}_{\ge 0}^{512 \times 512}. \label{eq:b13_ox_rekonstruksi}
+\end{equation}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \caption{Ringkasan Dimensi Transformasi Data \textit{Oxford-IIIT Pet} Menjadi Masukan dan Rekonstruksi DNN.}
+    \label{tab:b13_ox_ringkasan}
+    \begin{tabularx}{\textwidth}{l l c X}
+        \toprule
+        \textbf{Tahapan} & \textbf{Objek} & \textbf{Dimensi} & \textbf{Definisi Matematis} \\
+        \midrule
+        1. Citra \& Masker & $I^{(m)},\; G^{(m)}$ & $512 \times 512 \times 3$, $512 \times 512$ & Intensitas 8-bit $\{0, \dots, 255\}$ \\
+        2. Fitur \& Label Piksel & $\mathbf{x}^{(m)}_{u,v},\; y^{(m)}_{u,v}$ & $1 \times 3$, $\{0, 1\}$ & $\frac{1}{255}[R, G, B] \in [0, 1]^3$; ambang $G^{(m)}_{u,v} > 127$ \\
+        3. \textit{Flattening} 1 Citra & $X^{(m)},\; \mathbf{y}^{(m)}$ & $262{.}144 \times 3$, $262{.}144 \times 1$ & Bijeksi $\phi(u, v) = (u - 1)512 + v$ \\
+        4. Masukan DNN Latih & $X^{(0)} = X_{\text{train}},\; Y_{\text{train}}$ & $268{.}435{.}456 \times 3$, $\times 1$ & Penumpukan vertikal $1024$ citra \textit{Train} \\
+        5. Rekonstruksi Citra Uji & $\hat{C},\; U$ & $512 \times 512$ & $\hat{C}_{u,v} = \hat{c}_{\phi(u,v)}$, $U_{u,v} = s_{\hat{y},\,\phi(u,v)}$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+% =========================================================================
+% 4. BACKWARD PROPAGATION PADA WEIGHTED MSE
+% =========================================================================
+\section{Backward Propagation pada Weighted MSE}
+\label{sec:backprop_wmse}
+
+\noindent Didefinisikan cacah piksel tiap kelas $N_0 = \sum_{i=1}^{N} (1 - y_i)$, $N_1 = \sum_{i=1}^{N} y_i$ ($N_0 + N_1 = N$), bobot kelas invers-frekuensi $\omega_0 = \frac{N}{2 N_0}$, $\omega_1 = \frac{N}{2 N_1}$, serta vektor bobot $\bm{\omega} = [\omega_1, \dots, \omega_N]^T \in \mathbb{R}_{>0}^{N \times 1}$:
+\begin{equation}
+    \omega_i = \begin{cases}
+        \omega_1, & y_i = 1, \\
+        \omega_0, & y_i = 0,
+    \end{cases}
+    \qquad
+    \mathcal{L}_{\mathrm{WMSE}} = \frac{1}{2N} \sum_{i=1}^{N} \omega_i \left( \hat{y}_i - y_i \right)^2. \label{eq:b13_wmse_loss}
+\end{equation}
+
+\noindent \textbf{Gradien Lapisan Keluaran ($\ell = 4$, \textit{Sigmoid}):}
+\begin{mathbox}
+\begin{align}
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \hat{Y}} &= \frac{1}{N}\,\bm{\omega} \odot \left( \hat{Y} - Y \right) \in \mathbb{R}^{N \times 1}, \label{eq:b13_wmse_dYhat} \\
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(4)}} &= \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \hat{Y}} \odot f_{\mathrm{sig}}'\!\left( H^{(4)} \right) = \frac{1}{N}\,\bm{\omega} \odot \left( \hat{Y} - Y \right) \odot \hat{Y} \odot \left( \mathbf{1}_N - \hat{Y} \right) \in \mathbb{R}^{N \times 1}, \label{eq:b13_wmse_dH4} \\
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial W^{(4)}} &= \left( X^{(3)} \right)^T \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(4)}}, \qquad
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial M^{(4)}} = \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial W^{(4)}}, \label{eq:b13_wmse_dM4} \\
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \Sigma^{(4)}} &= \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial W^{(4)}} \odot Z^{(4)}, \qquad
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \mathbf{b}^{(4)}} = \mathbf{1}_N^T \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(4)}}. \label{eq:b13_wmse_dS4b4}
+\end{align}
+\end{mathbox}
+
+\noindent \textbf{Gradien \textit{Hidden Layer} ($\ell = 3, 2, 1$, ReLU)} dengan $\mathrm{ReLU}'(h) = \begin{cases} 1, & h > 0 \\ 0, & h \le 0 \end{cases}$ (elemen-demi-elemen):
+\begin{mathbox}
+\begin{align}
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial X^{(\ell)}} &= \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(\ell+1)}} \left( W^{(\ell+1)} \right)^T \in \mathbb{R}^{N \times n_\ell}, \label{eq:b13_wmse_dXl} \\
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(\ell)}} &= \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial X^{(\ell)}} \odot \mathrm{ReLU}'\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell}, \label{eq:b13_wmse_dHl} \\
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial W^{(\ell)}} &= \left( X^{(\ell-1)} \right)^T \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(\ell)}}, \qquad
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial M^{(\ell)}} = \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial W^{(\ell)}}, \label{eq:b13_wmse_dMl} \\
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \Sigma^{(\ell)}} &= \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial W^{(\ell)}} \odot Z^{(\ell)}, \qquad
+    \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \mathbf{b}^{(\ell)}} = \mathbf{1}_N^T \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial H^{(\ell)}}. \label{eq:b13_wmse_dSlbl}
+\end{align}
+\end{mathbox}
+
+\noindent \textbf{Pembaruan Parameter ($\ell = 1, 2, 3, 4$):}
+\begin{equation}
+    M^{(\ell)}_{t+1} = M^{(\ell)}_t - \eta \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial M^{(\ell)}_t}, \qquad
+    \Sigma^{(\ell)}_{t+1} = \Sigma^{(\ell)}_t - \eta \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \Sigma^{(\ell)}_t}, \qquad
+    \mathbf{b}^{(\ell)}_{t+1} = \mathbf{b}^{(\ell)}_t - \eta \frac{\partial \mathcal{L}_{\mathrm{WMSE}}}{\partial \mathbf{b}^{(\ell)}_t}. \label{eq:b13_wmse_gd}
+\end{equation}
+
+\end{document}

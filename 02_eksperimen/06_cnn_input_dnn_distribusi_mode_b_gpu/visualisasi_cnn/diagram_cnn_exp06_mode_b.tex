@@ -1,0 +1,423 @@
+\documentclass[tikz,border=14pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds,matrix}
+
+\renewcommand{\familydefault}{\sfdefault}
+
+% Palet warna konsisten & bersih untuk naskah skripsi / slide
+\definecolor{cSlate}{HTML}{1E293B}
+\definecolor{cMuted}{HTML}{475569}
+\definecolor{cBorder}{HTML}{CBD5E1}
+\definecolor{cBgSoft}{HTML}{F8FAFC}
+
+\definecolor{cTeal}{HTML}{0F766E}
+\definecolor{cTealLight}{HTML}{CCFBF1}
+\definecolor{cTealBg}{HTML}{F0FDFA}
+
+\definecolor{cBlue}{HTML}{1D4ED8}
+\definecolor{cBlueLight}{HTML}{DBEAFE}
+\definecolor{cBlueBg}{HTML}{EFF6FF}
+
+\definecolor{cAmber}{HTML}{B45309}
+\definecolor{cAmberLight}{HTML}{FEF3C7}
+\definecolor{cAmberBg}{HTML}{FFFBEB}
+
+\definecolor{cIndigo}{HTML}{4338CA}
+\definecolor{cIndigoLight}{HTML}{E0E7FF}
+\definecolor{cIndigoBg}{HTML}{EEF2FF}
+
+\definecolor{cRose}{HTML}{BE123C}
+\definecolor{cRoseLight}{HTML}{FFE4E6}
+\definecolor{cRoseBg}{HTML}{FFF1F2}
+
+\begin{document}
+
+% ============================================================================
+% HALAMAN 1: ARSITEKTUR LENGKAP HYBRID CNN + GAUSSIAN-WEIGHT DNN (MODE B)
+% ============================================================================
+\begin{tikzpicture}[
+    >=Latex,
+    font=\small,
+    block/.style={
+        rectangle, rounded corners=6pt, draw=#1, fill=#1!6,
+        line width=1.1pt, align=center, minimum width=3.35cm, minimum height=2.55cm,
+        inner sep=6pt
+    },
+    fwdarrow/.style={->, line width=1.5pt, draw=cBlue},
+    bwdarrow/.style={->, line width=1.45pt, draw=cRose, dashed},
+    grouplabel/.style={font=\footnotesize\bfseries, inner sep=4pt, rounded corners=4pt}
+]
+
+% Judul
+\node[align=center, font=\Large\bfseries, text=cSlate] at (14.4, 5.35) {
+    Arsitektur Hybrid CNN Input Representation $\rightarrow$ Gaussian-Weight DNN (Mode B: \textit{End-to-End})
+};
+\node[align=center, font=\small, text=cMuted] at (14.4, 4.72) {
+    Eksperimen 06 (\textit{Kvasir-SEG} \& \textit{Oxford-IIIT Pet}) \textbullet\ CNN 3 Lapis Deterministik (5.088 param) + DNN Bobot Gaussian (1.337 param) = Total 6.425 Parameter
+};
+
+% Node utama (kiri ke kanan, jarak lebar agar label panah lega)
+\node[block=cTeal, minimum width=3.05cm] (rgb) at (0.0, 1.55) {
+    \textbf{\color{cTeal}Input Citra RGB}\\[3pt]
+    $X_{\text{img}} \in [0,1]$\\[4pt]
+    \footnotesize Bentuk tensor:\\[-1pt]
+    \footnotesize \texttt{(B, 3, H, W)}\\[4pt]
+    \scriptsize \color{cMuted}Normalisasi $/255.0$
+};
+
+\node[block=cBlue] (c1) at (4.55, 1.55) {
+    \textbf{\color{cBlue}CNN Conv1 + ReLU}\\[2pt]
+    $F^{(1)}\!\in\!\mathbb{R}^{16\times 3\times 3\times 3}$\\
+    $b_c^{(1)}\!\in\!\mathbb{R}^{16}$\\[3pt]
+    \footnotesize \texttt{pad=1, stride=1}\\
+    \footnotesize Output: \texttt{(B, 16, H, W)}\\[3pt]
+    \scriptsize \color{cBlue}\textbf{448 param} \textbullet\ RF $3{\times}3$
+};
+
+\node[block=cBlue] (c2) at (9.25, 1.55) {
+    \textbf{\color{cBlue}CNN Conv2 + ReLU}\\[2pt]
+    $F^{(2)}\!\in\!\mathbb{R}^{16\times 16\times 3\times 3}$\\
+    $b_c^{(2)}\!\in\!\mathbb{R}^{16}$\\[3pt]
+    \footnotesize \texttt{pad=1, stride=1}\\
+    \footnotesize Output: \texttt{(B, 16, H, W)}\\[3pt]
+    \scriptsize \color{cBlue}\textbf{2.320 param} \textbullet\ RF $5{\times}5$
+};
+
+\node[block=cBlue] (c3) at (13.95, 1.55) {
+    \textbf{\color{cBlue}CNN Conv3 + ReLU}\\[2pt]
+    $F^{(3)}\!\in\!\mathbb{R}^{16\times 16\times 3\times 3}$\\
+    $b_c^{(3)}\!\in\!\mathbb{R}^{16}$\\[3pt]
+    \footnotesize \texttt{pad=1, stride=1}\\
+    \footnotesize Output: \texttt{(B, 16, H, W)}\\[3pt]
+    \scriptsize \color{cBlue}\textbf{2.320 param} \textbullet\ RF $7{\times}7$
+};
+
+\node[block=cAmber, minimum width=3.25cm] (bridge) at (18.95, 1.55) {
+    \textbf{\color{cAmber}Bridge Reshape}\\[3pt]
+    \footnotesize \texttt{A3.permute(0,2,3,1)}\\
+    \footnotesize \texttt{.reshape(-1, 16)}\\[4pt]
+    $X_{\text{cnn}} \in \mathbb{R}^{N \times 16}$\\
+    \scriptsize ($N = B \cdot H \cdot W$ piksel)\\[3pt]
+    \scriptsize \color{cAmber}\textbf{0 param} (peta indeks)
+};
+
+\node[block=cIndigo, minimum width=3.85cm] (dnn) at (24.15, 1.55) {
+    \textbf{\color{cIndigo}Gaussian-Weight DNN}\\[2pt]
+    \footnotesize $16 \rightarrow 16 \rightarrow 8 \rightarrow 1$\\
+    \footnotesize (ReLU--ReLU--ReLU + Sigmoid)\\[3pt]
+    $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$\\
+    \footnotesize $Z^{(\ell)} \sim \mathcal{N}(0,1)$ (1$\times$/epoch)\\[3pt]
+    \scriptsize \color{cIndigo}\textbf{1.337 param} ($M,\Sigma,b$)
+};
+
+\node[block=cRose, minimum width=3.15cm] (loss) at (29.05, 1.55) {
+    \textbf{\color{cRose}Loss WMSE}\\[3pt]
+    $\mathcal{L} = \frac{1}{2N}\sum w_i(\hat{p}_i - y_i)^2$\\[4pt]
+    \footnotesize Gradien logit output:\\
+    \footnotesize $\delta^{(4)} = w_i(\hat{p}_i - y_i)\hat{p}_i(1-\hat{p}_i)$\\[3pt]
+    \scriptsize \color{cRose}Full-Batch GD eksak
+};
+
+% Kotak pengelompokan latar belakang CNN & DNN
+\begin{scope}[on background layer]
+    \node[draw=cBlue!55, fill=cBlueBg!65, rounded corners=10pt, line width=1pt, dashed,
+          fit=(c1)(c2)(c3), inner xsep=10pt, inner ysep=16pt] (cnn_grp) {};
+    \node[grouplabel, fill=cBlue, text=white, anchor=south] at (cnn_grp.north) {
+        CNN Front-End (\textit{From Scratch}, Deterministik, He Init \textbullet\ 5.088 Parameter)
+    };
+
+    \node[draw=cIndigo!55, fill=cIndigoBg!65, rounded corners=10pt, line width=1pt, dashed,
+          fit=(dnn), inner xsep=10pt, inner ysep=16pt] (dnn_grp) {};
+    \node[grouplabel, fill=cIndigo, text=white, anchor=south] at (dnn_grp.north) {
+        Model Utama (Gaussian DNN \textbullet\ 1.337 Param)
+    };
+\end{scope}
+
+% Panah Forward Pass
+\draw[fwdarrow] (rgb.east) -- (c1.west) node[midway, above=3pt, font=\scriptsize\bfseries, text=cBlue] {$X_{\text{img}}$};
+\draw[fwdarrow] (c1.east) -- (c2.west) node[midway, above=3pt, font=\scriptsize\bfseries, text=cBlue] {$A^{(1)}$};
+\draw[fwdarrow] (c2.east) -- (c3.west) node[midway, above=3pt, font=\scriptsize\bfseries, text=cBlue] {$A^{(2)}$};
+\draw[fwdarrow] (c3.east) -- (bridge.west) node[midway, above=3pt, font=\scriptsize\bfseries, text=cBlue, fill=white, inner sep=2pt] {$A^{(3)}$};
+\draw[fwdarrow] (bridge.east) -- (dnn.west) node[midway, above=3pt, font=\scriptsize\bfseries, text=cIndigo, fill=white, inner sep=2pt] {$X_{\text{cnn}}$};
+\draw[fwdarrow] (dnn.east) -- (loss.west) node[midway, above=3pt, font=\scriptsize\bfseries, text=cRose, fill=white, inner sep=2pt] {$\hat{p}_i$};
+
+% Jalur Backward Pass (Mode B End-to-End) di bagian bawah pada jalur horizontal tetap y = -0.68
+\draw[bwdarrow] (loss.south) -- (29.05, -0.68) -- (25.00, -0.68) -- ($(dnn.south)+(0.85,0)$);
+\node[anchor=north, font=\scriptsize\bfseries, text=cRose] at (27.02, -0.76) {$\nabla H^{(4)}$};
+
+\draw[bwdarrow] ($(dnn.south)+(-0.85,0)$) -- (23.30, -0.68) -- (19.40, -0.68) -- ($(bridge.south)+(0.45,0)$);
+\node[anchor=north, font=\scriptsize\bfseries, text=cRose] at (21.35, -0.76) {$\nabla X_{\text{cnn}} = \delta^{(1)}(W^{(1)})^\top$};
+
+\draw[bwdarrow] ($(bridge.south)+(-0.45,0)$) -- (18.50, -0.68) -- (14.45, -0.68) -- ($(c3.south)+(0.50,0)$);
+\node[anchor=north, font=\scriptsize\bfseries, text=cRose] at (16.47, -0.76) {$\nabla A^{(3)}$};
+
+\draw[bwdarrow] ($(c3.south)+(-0.50,0)$) -- (13.45, -0.68) -- (9.75, -0.68) -- ($(c2.south)+(0.50,0)$);
+\node[anchor=north, font=\scriptsize\bfseries, text=cRose] at (11.60, -0.76) {$\nabla A^{(2)}$};
+
+\draw[bwdarrow] ($(c2.south)+(-0.50,0)$) -- (8.75, -0.68) -- (5.05, -0.68) -- ($(c1.south)+(0.50,0)$);
+\node[anchor=north, font=\scriptsize\bfseries, text=cRose] at (6.90, -0.76) {$\nabla A^{(1)}$};
+
+% Ringkasan Update Mode B & Inferensi di paling bawah (patah baris eksplisit agar spasi rapi)
+\node[draw=cSlate!35, fill=cBgSoft, rounded corners=8pt, line width=0.9pt, align=center, inner sep=9pt, font=\footnotesize] at (14.5, -2.55) {
+    \textbf{\color{cRose}Alur Backpropagation Analitik Manual Mode B (\texttt{torch.no\_grad()}, tanpa \texttt{autograd} \& tanpa Adam):}
+    Setiap \textit{chunk} gambar menghitung gradien lokal lalu menjumlahkannya ke akumulator \texttt{float64}.\\[2pt]
+    Di akhir epoch (setelah 100\% piksel latih selesai), seluruh bobot CNN ($F^{(1..3)}, b_c^{(1..3)}$) dan DNN ($M^{(1..4)}, \Sigma^{(1..4)}, b^{(1..4)}$)
+    di-update \textbf{1 kali serentak} dengan \textbf{Full-Batch GD} ($\theta \leftarrow \theta - \frac{\eta}{N_{\text{train}}}\sum \nabla\theta$, $\eta = 0{,}05$).\\[2pt]
+    \textbf{\color{cTeal}Saat Uji:} CNN berjalan 1$\times$/citra $\longrightarrow$ DNN disampel Monte Carlo $S = 1000\times$ secara \textit{batched} GPU.
+};
+
+\end{tikzpicture}
+
+% ============================================================================
+% HALAMAN 2: EKSPANSI RECEPTIVE FIELD 3x3 -> 5x5 -> 7x7 PADA CNN 3 LAPIS
+% ============================================================================
+\begin{tikzpicture}[
+    >=Latex,
+    font=\small
+]
+
+\node[align=center, font=\Large\bfseries, text=cSlate] at (12.6, 5.45) {
+    Bagaimana CNN 3 Lapis ($3{\times}3$, \texttt{padding=1}) Membangun Fitur 16-Dimensi per Piksel?
+};
+\node[align=center, font=\small, text=cMuted] at (12.6, 4.88) {
+    Ilustrasi \textit{Receptive Field} pada potongan grid $9{\times}9$: Satu piksel output $A^{(3)}_{r,c} \in \mathbb{R}^{16}$ merangkum area konteks $7{\times}7$ piksel pada citra RGB asli.
+};
+
+% Helper gaya gambar 9x9 grid pada koordinat pangkal masing-masing panel
+% Panel 1: X_img (x0 = 0.0) -> area 7x7 aktif (indeks 1..7)
+\begin{scope}[shift={(0.0, 0.0)}]
+    \foreach \r in {0,...,8} {
+        \foreach \c in {0,...,8} {
+            \fill[cBgSoft] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \ifnum\r>0 \ifnum\r<8 \ifnum\c>0 \ifnum\c<8
+                \fill[cTealLight] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \fi\fi\fi\fi
+            \draw[cBorder, line width=0.45pt] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+        }
+    }
+    % Kotak batas 7x7 & piksel pusat
+    \draw[cTeal, line width=1.6pt] (1*0.52, 1*0.52) rectangle ++(7*0.52, 7*0.52);
+    \fill[cTeal!55] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \draw[cSlate, line width=1.0pt] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \node[font=\footnotesize\bfseries, text=cSlate] at (4.5*0.52, -0.45) {\textbf{Input RGB} $X_{\text{img}}$ (3 kanal)};
+    \node[font=\scriptsize, text=cTeal] at (4.5*0.52, -0.88) {Konteks sumber: \textbf{$7{\times}7$ piksel} ($49$ piksel)};
+\end{scope}
+
+% Panel 2: A^(1) (x0 = 6.9) -> area 5x5 aktif (indeks 2..6)
+\begin{scope}[shift={(6.9, 0.0)}]
+    \foreach \r in {0,...,8} {
+        \foreach \c in {0,...,8} {
+            \fill[cBgSoft] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \ifnum\r>1 \ifnum\r<7 \ifnum\c>1 \ifnum\c<7
+                \fill[cBlueLight] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \fi\fi\fi\fi
+            \draw[cBorder, line width=0.45pt] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+        }
+    }
+    \draw[cBlue, line width=1.6pt] (2*0.52, 2*0.52) rectangle ++(5*0.52, 5*0.52);
+    \fill[cBlue!45] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \draw[cSlate, line width=1.0pt] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \node[font=\footnotesize\bfseries, text=cSlate] at (4.5*0.52, -0.45) {\textbf{Layer 1} $A^{(1)}$ (16 kanal)};
+    \node[font=\scriptsize, text=cBlue] at (4.5*0.52, -0.88) {Setiap sel melihat $3{\times}3$ RGB \textbullet\ Aktif: $5{\times}5$};
+\end{scope}
+
+% Panel 3: A^(2) (x0 = 13.8) -> area 3x3 aktif (indeks 3..5)
+\begin{scope}[shift={(13.8, 0.0)}]
+    \foreach \r in {0,...,8} {
+        \foreach \c in {0,...,8} {
+            \fill[cBgSoft] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \ifnum\r>2 \ifnum\r<6 \ifnum\c>2 \ifnum\c<6
+                \fill[cIndigoLight] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \fi\fi\fi\fi
+            \draw[cBorder, line width=0.45pt] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+        }
+    }
+    \draw[cIndigo, line width=1.6pt] (3*0.52, 3*0.52) rectangle ++(3*0.52, 3*0.52);
+    \fill[cIndigo!45] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \draw[cSlate, line width=1.0pt] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \node[font=\footnotesize\bfseries, text=cSlate] at (4.5*0.52, -0.45) {\textbf{Layer 2} $A^{(2)}$ (16 kanal)};
+    \node[font=\scriptsize, text=cIndigo] at (4.5*0.52, -0.88) {Setiap sel melihat $5{\times}5$ RGB \textbullet\ Aktif: $3{\times}3$};
+\end{scope}
+
+% Panel 4: A^(3) (x0 = 20.7) -> 1 piksel pusat (indeks 4,4)
+\begin{scope}[shift={(20.7, 0.0)}]
+    \foreach \r in {0,...,8} {
+        \foreach \c in {0,...,8} {
+            \fill[cBgSoft] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+            \draw[cBorder, line width=0.45pt] (\c*0.52, \r*0.52) rectangle ++(0.52, 0.52);
+        }
+    }
+    \fill[cRose] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \draw[cSlate, line width=1.2pt] (4*0.52, 4*0.52) rectangle ++(0.52, 0.52);
+    \node[font=\footnotesize\bfseries, text=cSlate] at (4.5*0.52, -0.45) {\textbf{Layer 3} $A^{(3)}$ (16 kanal)};
+    \node[font=\scriptsize, text=cRose] at (4.5*0.52, -0.88) {1 piksel target $\mathbf{x}_{\text{cnn}} \in \mathbb{R}^{16}$ (RF $7{\times}7$)};
+\end{scope}
+
+% Panah penghubung antar grid dengan label operasi Conv2D
+\draw[->, line width=1.5pt, draw=cBlue] (4.85, 2.34) -- (6.72, 2.34)
+    node[midway, above, align=center, font=\scriptsize\bfseries, text=cBlue] {Conv1\\$3{\times}3$, ReLU};
+\draw[->, line width=1.5pt, draw=cIndigo] (11.75, 2.34) -- (13.62, 2.34)
+    node[midway, above, align=center, font=\scriptsize\bfseries, text=cIndigo] {Conv2\\$3{\times}3$, ReLU};
+\draw[->, line width=1.5pt, draw=cRose] (18.65, 2.34) -- (20.52, 2.34)
+    node[midway, above, align=center, font=\scriptsize\bfseries, text=cRose] {Conv3\\$3{\times}3$, ReLU};
+
+% Rumus Receptive Field & Catatan Spasial di bagian bawah
+\node[draw=cSlate!35, fill=cBgSoft, rounded corners=8pt, line width=0.9pt, text width=24.8cm, align=center, inner sep=8pt, font=\footnotesize] at (12.6, -2.05) {
+    \textbf{\color{cSlate}Rumus Kumulatif Receptive Field (\texttt{kernel=3, stride=1, pad=1}):} \quad
+    $\text{RF}_{\ell} = \text{RF}_{\ell-1} + (3 - 1) \cdot d_{\ell} \quad \Longrightarrow \quad$
+    $\text{RF}_0 = 1{\times}1 \;\xrightarrow{d_1=1}\; 3{\times}3 \;\xrightarrow{d_2=1}\; 5{\times}5 \;\xrightarrow{d_3=1}\; \mathbf{7{\times}7}$.\\[3pt]
+    \color{cMuted}Karena \texttt{padding=1} menjaga ukuran tinggi \& lebar tetap $H{\times}W$ di setiap lapis, setiap piksel $(y,x)$ pada citra kini memiliki \textbf{vektor fitur kontekstual 16 dimensi} yang siap diklasifikasikan oleh Gaussian-Weight DNN per piksel.
+};
+
+\end{tikzpicture}
+
+% ============================================================================
+% HALAMAN 3: ALUR BACKPROPAGATION ANALITIK MANUAL CNN (MODE B, NO AUTOGRAD)
+% ============================================================================
+\begin{tikzpicture}[
+    >=Latex,
+    font=\small,
+    fbox/.style={
+        rectangle, rounded corners=5pt, draw=cBlue, fill=cBlueBg,
+        line width=1pt, align=center, minimum width=3.55cm, minimum height=1.65cm, inner sep=5pt
+    },
+    bbox/.style={
+        rectangle, rounded corners=5pt, draw=cRose, fill=cRoseBg,
+        line width=1.1pt, align=center, minimum width=4.05cm, minimum height=2.55cm, inner sep=5pt
+    },
+    gradbox/.style={
+        rectangle, rounded corners=4pt, draw=cAmber, fill=cAmberBg,
+        line width=0.9pt, align=center, minimum width=3.9cm, minimum height=1.25cm, inner sep=4pt, font=\scriptsize
+    }
+]
+
+\node[align=center, font=\Large\bfseries, text=cSlate] at (12.0, 5.25) {
+    Backpropagation Analitik Manual CNN 3 Lapis (Mode B, \texttt{with torch.no\_grad()})
+};
+\node[align=center, font=\small, text=cMuted] at (12.0, 4.68) {
+    Menghubungkan gradien dari Gaussian-Weight DNN ke ketiga lapis CNN secara eksplisit tanpa grafik \texttt{autograd} (terverifikasi galat maks $3{,}47\times 10^{-18}$).
+};
+
+% Track Atas: Cache Forward per Chunk (jarak kolom 5.9cm agar antar-kotak lega)
+\node[fbox, draw=cTeal, fill=cTealBg] (fx0) at (0.0, 2.75) {
+    \textbf{\color{cTeal}Input Chunk}\\
+    \footnotesize $X_{\text{img}} \in \mathbb{R}^{B_c\times 3\times H_c\times W_c}$\\
+    \scriptsize (Disimpan untuk $\nabla F^{(1)}$)
+};
+\node[fbox] (fx1) at (5.9, 2.75) {
+    \textbf{\color{cBlue}Cache Layer 1}\\
+    \footnotesize $U^{(1)} = \text{Conv}(X_{\text{img}}, F^{(1)})$\\
+    \footnotesize $A^{(1)} = \text{ReLU}(U^{(1)})$
+};
+\node[fbox] (fx2) at (11.8, 2.75) {
+    \textbf{\color{cBlue}Cache Layer 2}\\
+    \footnotesize $U^{(2)} = \text{Conv}(A^{(1)}, F^{(2)})$\\
+    \footnotesize $A^{(2)} = \text{ReLU}(U^{(2)})$
+};
+\node[fbox] (fx3) at (17.7, 2.75) {
+    \textbf{\color{cBlue}Cache Layer 3}\\
+    \footnotesize $U^{(3)} = \text{Conv}(A^{(2)}, F^{(3)})$\\
+    \footnotesize $A^{(3)} = \text{ReLU}(U^{(3)})$
+};
+\node[fbox, draw=cIndigo, fill=cIndigoBg, minimum width=4.35cm] (fdnn) at (23.9, 2.75) {
+    \textbf{\color{cIndigo}Gaussian-Weight DNN}\\
+    \footnotesize $X_{\text{cnn}} \rightarrow H^{(1..4)} \rightarrow \hat{p}_c$\\
+    \footnotesize Hitung $\delta H^{(1)}_c$ (dari $\mathcal{L}_{\text{WMSE}}$)
+};
+
+\draw[->, line width=1.35pt, draw=cBlue] (fx0.east) -- (fx1.west);
+\draw[->, line width=1.35pt, draw=cBlue] (fx1.east) -- (fx2.west);
+\draw[->, line width=1.35pt, draw=cBlue] (fx2.east) -- (fx3.west);
+\draw[->, line width=1.35pt, draw=cIndigo] (fx3.east) -- (fdnn.west) node[midway, above=2pt, font=\scriptsize\bfseries, text=cIndigo] {$X_{\text{cnn}}$};
+
+% Track Tengah: Backward CNN (kanan ke kiri)
+\node[bbox, draw=cIndigo, fill=cIndigoBg, minimum width=4.35cm] (bbridge) at (23.9, -0.65) {
+    \textbf{\color{cIndigo}Bridge DNN $\rightarrow$ CNN}\\[3pt]
+    \footnotesize $\nabla X_{\text{cnn}} = \delta H^{(1)}_c \cdot (W^{(1)})^\top$\\[4pt]
+    \scriptsize \texttt{.reshape(B\_c,H\_c,W\_c,16)}\\
+    \scriptsize \texttt{.permute(0,3,1,2)}\\
+    $\Downarrow$\\[-1pt]
+    \footnotesize \textbf{$\nabla A^{(3)}_c$} \texttt{(B\_c, 16, H\_c, W\_c)}
+};
+
+\node[bbox] (b3) at (17.7, -0.65) {
+    \textbf{\color{cRose}Backward Layer 3 CNN}\\[3pt]
+    \footnotesize 1) ReLU gate:\\
+    \footnotesize $\delta U^{(3)} = \nabla A^{(3)} \odot \mathbf{1}(U^{(3)} > 0)$\\[4pt]
+    \footnotesize 2) Gradien spasial mundur:\\
+    \scriptsize \texttt{conv2d\_input(A2, F3, dU3)}\\
+    $\Longrightarrow \nabla A^{(2)}_c$
+};
+
+\node[bbox] (b2) at (11.8, -0.65) {
+    \textbf{\color{cRose}Backward Layer 2 CNN}\\[3pt]
+    \footnotesize 1) ReLU gate:\\
+    \footnotesize $\delta U^{(2)} = \nabla A^{(2)} \odot \mathbf{1}(U^{(2)} > 0)$\\[4pt]
+    \footnotesize 2) Gradien spasial mundur:\\
+    \scriptsize \texttt{conv2d\_input(A1, F2, dU2)}\\
+    $\Longrightarrow \nabla A^{(1)}_c$
+};
+
+\node[bbox] (b1) at (5.9, -0.65) {
+    \textbf{\color{cRose}Backward Layer 1 CNN}\\[3pt]
+    \footnotesize 1) ReLU gate:\\
+    \footnotesize $\delta U^{(1)} = \nabla A^{(1)} \odot \mathbf{1}(U^{(1)} > 0)$\\[4pt]
+    \footnotesize 2) Terhubung langsung ke $X_{\text{img}}$\\
+    \scriptsize (Tidak perlu $\nabla X_{\text{img}}$ karena\\
+    \scriptsize citra input konstan)
+};
+
+% Akumulator gradien bobot CNN (di bawah tiap lapis)
+\node[gradbox] (g3) at (17.7, -3.35) {
+    \textbf{\color{cAmber}Akumulasi Layer 3 (\texttt{fp64})}\\
+    $\Delta F^{(3)}_{\text{sum}} \mathrel{+}= \texttt{conv2d\_weight}(A^{(2)}, \delta U^{(3)})$\\
+    $\Delta b_{c3,\text{sum}} \mathrel{+}= \sum_{b,h,w} \delta U^{(3)}$
+};
+
+\node[gradbox] (g2) at (11.8, -3.35) {
+    \textbf{\color{cAmber}Akumulasi Layer 2 (\texttt{fp64})}\\
+    $\Delta F^{(2)}_{\text{sum}} \mathrel{+}= \texttt{conv2d\_weight}(A^{(1)}, \delta U^{(2)})$\\
+    $\Delta b_{c2,\text{sum}} \mathrel{+}= \sum_{b,h,w} \delta U^{(2)}$
+};
+
+\node[gradbox] (g1) at (5.9, -3.35) {
+    \textbf{\color{cAmber}Akumulasi Layer 1 (\texttt{fp64})}\\
+    $\Delta F^{(1)}_{\text{sum}} \mathrel{+}= \texttt{conv2d\_weight}(X_{\text{img}}, \delta U^{(1)})$\\
+    $\Delta b_{c1,\text{sum}} \mathrel{+}= \sum_{b,h,w} \delta U^{(1)}$
+};
+
+% Panah dari forward cache ke backward & akumulator
+\draw[->, line width=1.45pt, draw=cIndigo] (fdnn.south) -- (bbridge.north) node[midway, right=2pt, font=\scriptsize\bfseries, text=cIndigo] {$\delta H^{(1)}_c$};
+\draw[->, line width=1.5pt, draw=cRose] (bbridge.west) -- (b3.east) node[midway, above=2pt, font=\scriptsize\bfseries, text=cRose] {$\nabla A^{(3)}$};
+\draw[->, line width=1.5pt, draw=cRose] (b3.west) -- (b2.east) node[midway, above=2pt, font=\scriptsize\bfseries, text=cRose] {$\nabla A^{(2)}$};
+\draw[->, line width=1.5pt, draw=cRose] (b2.west) -- (b1.east) node[midway, above=2pt, font=\scriptsize\bfseries, text=cRose] {$\nabla A^{(1)}$};
+
+% Garis putus-putus vertikal pengirim cache (U_k & A_{k-1})
+\draw[->, dotted, line width=1.05pt, draw=cSlate!70] (fx3.south) -- (b3.north) node[midway, right=2pt, font=\scriptsize, text=cMuted] {$U^{(3)}$};
+\draw[->, dotted, line width=1.05pt, draw=cSlate!70] (fx2.south) -- (b2.north) node[midway, right=2pt, font=\scriptsize, text=cMuted] {$U^{(2)}$};
+\draw[->, dotted, line width=1.05pt, draw=cSlate!70] (fx1.south) -- (b1.north) node[midway, right=2pt, font=\scriptsize, text=cMuted] {$U^{(1)}$};
+
+% Panah turun ke akumulator bobot
+\draw[->, line width=1.2pt, draw=cAmber] (b3.south) -- (g3.north) node[midway, right=2pt, font=\scriptsize\bfseries, text=cAmber] {$\delta U^{(3)}, A^{(2)}$};
+\draw[->, line width=1.2pt, draw=cAmber] (b2.south) -- (g2.north) node[midway, right=2pt, font=\scriptsize\bfseries, text=cAmber] {$\delta U^{(2)}, A^{(1)}$};
+\draw[->, line width=1.2pt, draw=cAmber] (b1.south) -- (g1.north) node[midway, right=2pt, font=\scriptsize\bfseries, text=cAmber] {$\delta U^{(1)}, X_{\text{img}}$};
+
+% Kotak Update Full-Batch GD di akhir epoch
+\node[draw=cTeal, fill=cTealBg, rounded corners=7pt, line width=1.1pt, minimum height=2.2cm, text width=3.95cm, align=center, inner sep=6pt, font=\footnotesize] (upd) at (0.0, -2.0) {
+    \textbf{\color{cTeal}Akhir Epoch (1$\times$/Epoch)}\\
+    \textbf{Full-Batch GD Eksak}\\[4pt]
+    $\nabla F^{(k)} = \dfrac{\Delta F^{(k)}_{\text{sum}}}{N_{\text{train}}}$\\[4pt]
+    $F^{(k)} \leftarrow F^{(k)} - \eta\,\nabla F^{(k)}$\\
+    $b_c^{(k)} \leftarrow b_c^{(k)} - \eta\,\nabla b_c^{(k)}$\\
+    \scriptsize ($\eta = 0{,}05$, tanpa \textit{clipping})
+};
+
+\draw[->, line width=1.35pt, draw=cTeal] (g1.west) -- ++(-0.65, 0) |- (upd.east);
+
+\end{tikzpicture}
+
+\end{document}

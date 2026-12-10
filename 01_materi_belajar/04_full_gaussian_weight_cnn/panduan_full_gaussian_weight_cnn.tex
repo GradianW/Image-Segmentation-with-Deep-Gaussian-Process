@@ -1,0 +1,644 @@
+\documentclass[11pt,a4paper]{article}
+
+% =========================================================================
+% PAKET-PAKET UTAMA
+% =========================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{geometry}
+\geometry{top=2.0cm, bottom=2.0cm, left=2.0cm, right=2.0cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{mdframed}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, matrix, calc}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black,
+    pdfencoding=auto,
+    psdextra
+}
+\pdfstringdefDisableCommands{%
+  \def\boldsymbol#1{#1}%
+  \def\bm#1{#1}%
+  \def\mathbf#1{#1}%
+}
+
+% =========================================================================
+% WARNA & KOTAK KUSTOM
+% =========================================================================
+\definecolor{dgpblue}{RGB}{26, 82, 118}
+\definecolor{dgpred}{RGB}{148, 49, 38}
+\definecolor{dgpgreen}{RGB}{30, 110, 65}
+\definecolor{dgporange}{RGB}{180, 95, 6}
+\definecolor{dgpgray}{RGB}{90, 98, 106}
+
+\newmdenv[
+    linecolor=dgpblue,
+    outerlinewidth=1.2pt,
+    roundcorner=4pt,
+    innertopmargin=6pt,
+    innerbottommargin=6pt,
+    innerrightmargin=10pt,
+    innerleftmargin=10pt,
+    backgroundcolor=blue!2,
+    nobreak=true
+]{mathbox}
+
+\newmdenv[
+    linecolor=dgpred,
+    outerlinewidth=1.2pt,
+    roundcorner=4pt,
+    innertopmargin=6pt,
+    innerbottommargin=6pt,
+    innerrightmargin=10pt,
+    innerleftmargin=10pt,
+    backgroundcolor=red!2,
+    nobreak=true
+]{notebox}
+
+% Gaya TikZ global
+\tikzset{
+    block/.style={
+        rectangle, rounded corners=3pt, draw=dgpblue, fill=blue!5,
+        thick, minimum height=0.88cm, align=center, font=\small, inner sep=5pt
+    },
+    cnnblock/.style={
+        rectangle, rounded corners=3pt, draw=dgporange, fill=orange!7,
+        thick, minimum height=0.88cm, align=center, font=\small, inner sep=5pt
+    },
+    dnnblock/.style={
+        rectangle, rounded corners=3pt, draw=dgpgreen, fill=green!6,
+        thick, minimum height=0.88cm, align=center, font=\small, inner sep=5pt
+    },
+    outblock/.style={
+        rectangle, rounded corners=3pt, draw=dgpred, fill=red!5,
+        thick, minimum height=0.88cm, align=center, font=\small, inner sep=5pt
+    },
+    grayblock/.style={
+        rectangle, rounded corners=3pt, draw=dgpgray, fill=gray!8,
+        thick, minimum height=0.85cm, align=center, font=\small, inner sep=5pt
+    },
+    arr/.style={-{Stealth[length=2.2mm, width=1.6mm]}, thick, color=dgpblue!85!black},
+    bparr/.style={-{Stealth[length=2.2mm, width=1.6mm]}, thick, dashed, color=dgpred}
+}
+
+% =========================================================================
+% INFORMASI DOKUMEN
+% =========================================================================
+\title{
+    \vspace{-1.4cm}
+    \textbf{\Large PANDUAN KONSEPTUAL \& ALJABAR:\\
+    Full Gaussian-Weight Convolutional Neural Network (CNN)\\
+    untuk Segmentasi Citra Probabilistik} \\[0.3em]
+}
+\author{Materi Pendamping Tugas Akhir --- Lanjutan Bimbingan \#10--\#12}
+\date{\vspace{-0.4cm} 8 Desember 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.9cm}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{2pt}
+
+\begin{abstract}
+\noindent Dokumen ini menjelaskan secara menyeluruh konsep, diagram alir, langkah matematis, dan contoh aljabar konkret dari \textbf{\textit{Full Gaussian-Weight CNN}}. Berbeda dengan pendekatan \textit{Hybrid} (CNN deterministik sebagai pengekstrak fitur sebelum DNN), pada \textit{Full Gaussian-Weight CNN} \textbf{setiap lapisan konvolusi itu sendiri} menggunakan bobot filter acak berdistribusi Gaussian $K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$. Seluruh contoh angka dan gradien analitik telah diverifikasi menggunakan metode \textit{finite-difference} dengan galat maksimum $\le 2{,}34 \times 10^{-11}$.
+\end{abstract}
+
+% =========================================================================
+% BAGIAN 1: KONSEP INTI & 3 BENTUK ARSITEKTUR
+% =========================================================================
+\section{Konsep Inti Full Gaussian-Weight CNN \& Pilihan Arsitektur}
+\label{sec:konsep_inti}
+
+Banyak mahasiswa mengira ``CNN'' dan ``DNN'' adalah dua benda yang harus disambung terpisah. Padahal, \textbf{CNN adalah bentuk khusus dari DNN untuk data citra}. Perbedaan satu-satunya terletak pada jenis operasi di tiap lapisannya:
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{DNN \textit{Pixel-Wise} Lama Anda:} Setiap lapisan memakai perkalian matriks $X^{(\ell-1)} W^{(\ell)} + \mathbf{b}^{(\ell)}$ dengan bobot 2D acak $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$. Operasi ini secara matematis identik dengan konvolusi $1 \times 1$ (hanya melihat $1$ titik piksel).
+    \item \textbf{\textit{Full Gaussian-Weight CNN}:} Tidak perlu memecah citra menjadi tabel piksel $(P, 3)$ dan tidak ada pemisahan CNN + DNN. Operasi di tiap lapisan diganti langsung menjadi \textbf{\texttt{Conv2D}} dengan \textbf{kernel 4D berdistribusi Gaussian}:
+    \begin{equation}
+        K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}, \qquad Z^{(\ell)} \sim \mathcal{N}(0, 1).
+    \end{equation}
+\end{itemize}
+
+\begin{notebox}
+\textbf{Perbandingan Singkat Terhadap Dua Pendekatan Sebelumnya:}\\
+(1) Di \textbf{CNN Vanila}, semua bobot filter $F^{(\ell)}$ adalah angka tunggal tetap (deterministik).\\
+(2) Di \textbf{Hybrid (Dokumen 03)}, bagian CNN memakai filter biasa $F^{(c)}$ lalu hasilnya di-\textit{reshape} menjadi $X_{\text{CNN}} \in \mathbb{R}^{P \times C}$ agar masuk ke DNN bobot Gaussian Anda.\\
+(3) Di \textbf{\textit{Full Gaussian-Weight CNN} (Dokumen ini)}, \textbf{seluruh jaringan dari input hingga output} bekerja di bidang 2D $(H \times W)$ dan memakai bobot Gaussian ($M, \Sigma, Z$) pada \textbf{setiap lapisan konvolusi}.
+\end{notebox}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.45cm and 0.60cm]
+    % Bagian atas: Perbandingan CNN Vanila vs Hybrid vs Full Gaussian-Weight CNN
+    \node[grayblock] (v_in) {Citra\\$(3,H,W)$};
+    \node[grayblock, right=0.50cm of v_in] (v_c) {Conv2D Biasa\\Bobot Tetap $F^{(\ell)}$};
+    \node[grayblock, right=0.50cm of v_c] (v_out) {1 Prediksi Mask\\(Tanpa $s_{\hat{p}}$)};
+    \node[left=0.30cm of v_in, font=\bfseries\small, align=right, text=dgpgray] (lv) {(A) CNN Vanila\\(Deterministik)};
+    \draw[arr] (v_in) -- (v_c);
+    \draw[arr] (v_c) -- (v_out);
+
+    \node[block, below=0.60cm of v_in] (h_in) {Citra\\$(3,H,W)$};
+    \node[cnnblock, right=0.45cm of h_in] (h_c) {CNN Filter $F^{(c)}$\\$\to$ Feature Map};
+    \node[block, right=0.45cm of h_c] (h_r) {Reshape\\$\to (P, C)$};
+    \node[dnnblock, right=0.45cm of h_r] (h_d) {DNN Gaussian\\$W = M + \Sigma\odot Z$};
+    \node[outblock, right=0.45cm of h_d] (h_o) {Mask + $s_{\hat{p}}$\\(MC $S{=}1000$)};
+    \node[left=0.30cm of h_in, font=\bfseries\small, align=right, text=dgporange] (lh) {(B) Hybrid\\(Dokumen 03)};
+    \draw[arr] (h_in) -- (h_c); \draw[arr] (h_c) -- (h_r); \draw[arr] (h_r) -- (h_d); \draw[arr] (h_d) -- (h_o);
+
+    \node[block, below=0.65cm of h_in] (g_in) {Citra\\$(3,H,W)$};
+    \node[cnnblock, right=0.50cm of g_in] (g_c1) {\texttt{ProbConv2D} $3{\times}3$ + ReLU\\$K^{(1)} = M^{(1)} + \Sigma^{(1)} \odot Z^{(1)}$};
+    \node[dnnblock, right=0.50cm of g_c1] (g_c2) {$\cdots \to$ \texttt{ProbConv2D} $1{\times}1$ + $\sigma$\\$K^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$};
+    \node[outblock, right=0.50cm of g_c2] (g_o) {Heatmap, Mask,\\$s_{\hat{p}}$, \& Persentil $(H,W)$};
+    \node[left=0.30cm of g_in, font=\bfseries\small, align=right, text=dgpblue] (lg) {(C) \textbf{Full Gaussian}\\ \textbf{Weight CNN}};
+    \draw[arr] (g_in) -- (g_c1); \draw[arr] (g_c1) -- (g_c2); \draw[arr] (g_c2) -- (g_o);
+
+    \begin{pgfonlayer}{background}
+        \node[draw=dgpblue, dashed, thick, rounded corners=5pt, fill=blue!3, fit=(lg)(g_in)(g_o), inner sep=5pt] {};
+    \end{pgfonlayer}
+\end{tikzpicture}%
+}
+\caption{Diagram Alir 1A: Posisi \textit{Full Gaussian-Weight CNN} dibanding CNN Vanila dan Hybrid.}
+\label{fig:flow_compare}
+\end{figure}
+
+\subsection*{Penjelasan Visual 3 Pilihan Arsitektur Full Gaussian-Weight CNN}
+Saat menerapkan \textit{Full Gaussian-Weight CNN}, ada tiga cara menyusun lapisannya tergantung seberapa luas area gambar sekitar yang ingin ``dilihat'' oleh tiap piksel (\textit{receptive field}):
+\begin{enumerate}\setlength{\itemsep}{2pt}
+    \item \textbf{CNN Lurus Sederhana (\textit{Flat} $3\times 3$):} Resolusi $(H\times W)$ tetap di semua lapisan (`3->16->32->16->1`). Paling sederhana diturunkan, tetapi jarak pandang tiap piksel relatif sempit.
+    \item \textbf{CNN Lurus Jarak Pandang Lebar (\textit{Dilated}):} Bentuknya tetap lurus tanpa mengecilkan citra, tetapi titik sampel filter $3\times 3$ direnggangkan (\textit{dilation} $1, 2, 4$) sehingga melihat wilayah sekitar jauh lebih luas.
+    \item \textbf{Mini U-Net (\textit{Encoder--Decoder} + \textit{Skip Connection}):} Citra diperkecil bertahap untuk menangkap konteks bentuk utuh polip/hewan, lalu dibesarkan kembali sambil menggabungkan detail tepi dari lapisan awal.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.35cm and 0.40cm]
+    % 1. Flat
+    \node[block, minimum width=1.4cm] (f1) {$H{\times}W$\\3 ch};
+    \node[cnnblock, right=of f1, minimum width=1.4cm] (f2) {$H{\times}W$\\16 ch};
+    \node[cnnblock, right=of f2, minimum width=1.4cm] (f3) {$H{\times}W$\\32 ch};
+    \node[outblock, right=of f3, minimum width=1.3cm] (f4) {$H{\times}W$\\1 ch};
+    \draw[arr] (f1)--(f2); \draw[arr] (f2)--(f3); \draw[arr] (f3)--(f4);
+    \node[above=0.12cm of f2, xshift=0.8cm, font=\bfseries\small] {(1) Lurus Sederhana (\textit{Flat} $3{\times}3$)};
+    \node[below=0.08cm of f2, xshift=0.8cm, font=\scriptsize] {Ukuran tetap; jarak pandang sempit};
+
+    % 2. Dilated
+    \node[block, right=1.1cm of f4, minimum width=1.3cm] (d1) {$H{\times}W$\\3 ch};
+    \node[cnnblock, right=of d1, minimum width=1.45cm] (d2) {$H{\times}W$\\dilasi $1$};
+    \node[cnnblock, right=of d2, minimum width=1.45cm] (d3) {$H{\times}W$\\dilasi $2,4$};
+    \node[outblock, right=of d3, minimum width=1.3cm] (d4) {$H{\times}W$\\1 ch};
+    \draw[arr] (d1)--(d2); \draw[arr] (d2)--(d3); \draw[arr] (d3)--(d4);
+    \node[above=0.12cm of d2, xshift=0.8cm, font=\bfseries\small] {(2) Lurus Jarak Pandang Lebar (\textit{Dilated})};
+    \node[below=0.08cm of d2, xshift=0.8cm, font=\scriptsize] {Ukuran tetap; filter direnggangkan};
+
+    % 3. Mini U-Net (bawah, terpusat)
+    \node[block, below=1.45cm of f2, xshift=0.5cm, minimum width=1.6cm] (u1) {$H{\times}W$ (16 ch)};
+    \node[cnnblock, below right=0.55cm and 0.45cm of u1, minimum width=1.6cm] (u2) {$\frac{H}{2}{\times}\frac{W}{2}$ (32 ch)};
+    \node[cnnblock, below right=0.55cm and 0.45cm of u2, minimum width=1.7cm] (u3) {$\frac{H}{4}{\times}\frac{W}{4}$ (64 ch)\\Konteks Global};
+    \node[cnnblock, above right=0.55cm and 0.45cm of u3, minimum width=1.6cm] (u4) {$\frac{H}{2}{\times}\frac{W}{2}$ (32 ch)};
+    \node[dnnblock, above right=0.55cm and 0.45cm of u4, minimum width=1.6cm] (u5) {$H{\times}W$ (16 ch)};
+    \node[outblock, right=0.55cm of u5, minimum width=1.4cm] (u6) {$H{\times}W$\\Mask (1 ch)};
+
+    \draw[arr] (u1) -- node[left, font=\tiny] {pool} (u2);
+    \draw[arr] (u2) -- node[left, font=\tiny] {pool} (u3);
+    \draw[arr] (u3) -- node[right, font=\tiny] {up} (u4);
+    \draw[arr] (u4) -- node[right, font=\tiny] {up} (u5);
+    \draw[arr] (u5) -- (u6);
+    \draw[arr, dashed, color=dgpgreen] (u1.east) -- node[above, font=\scriptsize] {\textit{skip connection} (detail tepi)} (u5.west);
+    \draw[arr, dashed, color=dgpgreen] (u2.east) -- (u4.west);
+    \node[above=0.12cm of u1, xshift=4.5cm, font=\bfseries\small] {(3) Mini U-Net (Kecilkan untuk lihat bentuk utuh $\to$ Besarkan untuk detail piksel)};
+\end{tikzpicture}%
+}
+\caption{Diagram Alir 1B: Ilustrasi $3$ bentuk arsitektur CNN yang seluruh konvolusinya memakai bobot Gaussian.}
+\label{fig:flow_3_archs}
+\end{figure}
+
+% =========================================================================
+% BAGIAN 2: STEP-BY-STEP FORMULASI MATEMATIS
+% =========================================================================
+\clearpage
+\section{Formulasi Matematis Step-by-Step Full Gaussian-Weight CNN}
+\label{sec:step_by_step}
+
+\noindent Di bawah ini adalah $6$ tahapan matematis untuk jaringan $L$ lapisan dengan arsitektur lurus ($H \times W$ terjaga). Alur maju, parameterisasi bobot acak 4D, \textit{backpropagation} analitik, dan Monte Carlo $S=1000$ dirangkum pada Diagram Alir 2 (Gambar~\ref{fig:flow_full_gcnn_steps}).
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.55cm and 0.65cm]
+    \node[block] (s1) {\textbf{Step 1: Input Citra}\\$X^{(0)} = I \in \mathbb{R}^{H\times W\times 3}$\\Zero-pad $\tilde{X}^{(0)}$ ($p=\lfloor k/2 \rfloor$)};
+    \node[cnnblock, right=0.70cm of s1] (s2) {\textbf{Step 2: Sampel Kernel 4D}\\Bangkitkan $Z^{(\ell)} \sim \mathcal{N}(0,1)$\\$K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$\\$\in \mathbb{R}^{C_\ell \times k \times k \times C_{\ell-1}}$};
+    \node[cnnblock, right=0.70cm of s2] (s3) {\textbf{Step 3: \texttt{ProbConv2D}}\\Lapis $\ell = 1,\dots,L-1$:\\$H^{(\ell)} = \text{Conv2D}(\tilde{X}^{(\ell-1)}, K^{(\ell)}) + \mathbf{b}^{(\ell)}$\\$X^{(\ell)} = \text{ReLU}(H^{(\ell)}) \in \mathbb{R}^{H\times W\times C_\ell}$};
+    \node[dnnblock, right=0.70cm of s3] (s4) {\textbf{Step 4: Lapis Akhir ($1{\times}1$)}\\$K^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$\\$H^{(L)} = \text{Conv2D}(X^{(L-1)}, K^{(L)}) + b^{(L)}$\\$\hat{P} = \sigma(H^{(L)}) \in (0,1)^{H\times W}$};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+
+    \node[outblock, below=1.10cm of s4] (s5a) {\textbf{Step 5a: Loss \& Gradien Lapis $L$}\\$\mathcal{L}(\hat{P}, Y) \implies \delta^{(L)} = \frac{\partial \mathcal{L}}{\partial H^{(L)}}$\\Update $M^{(L)}, \Sigma^{(L)}, b^{(L)}$};
+    \node[outblock, left=1.05cm of s5a] (s5b) {\textbf{Step 5b: Backprop ke Lapis $\ell < L$}\\$\frac{\partial \mathcal{L}}{\partial X^{(\ell)}} = \text{TransConv}(\delta^{(\ell+1)}, K^{(\ell+1)})$\\$\delta^{(\ell)} = \frac{\partial \mathcal{L}}{\partial X^{(\ell)}} \odot \mathbb{I}(H^{(\ell)} > 0)$};
+    \node[outblock, left=1.05cm of s5b] (s5c) {\textbf{Step 5c: Gradien Filter 4D}\\$\nabla M^{(\ell)} = \nabla K^{(\ell)} = \text{Corr}(\tilde{X}^{(\ell-1)}, \delta^{(\ell)})$\\$\nabla \Sigma^{(\ell)} = \nabla K^{(\ell)} \odot Z^{(\ell)}$};
+    \node[dnnblock, below=1.10cm of s1] (s6) {\textbf{Step 6: Inferensi MC $S=1000$}\\Ulangi Step 2--4 sebanyak $S$ kali\\$\to$ Heatmap $\bar{\hat{P}}$, Mask, $s_{\hat{P}}, P_q$};
+
+    \draw[bparr] (s4.south) -- node[right, font=\scriptsize, text=dgpred] {training} (s5a.north);
+    \draw[bparr] (s5a.west) -- (s5b.east);
+    \draw[bparr] (s5b.west) -- (s5c.east);
+    \draw[bparr] (s5c.north) -| node[pos=0.25, right, font=\scriptsize, text=dgpred] {update $M^{(\ell)}, \Sigma^{(\ell)}, \mathbf{b}^{(\ell)}$} (s2.south);
+    \draw[arr] (s4.east) -- ++(0.35,0) |- node[pos=0.75, below, font=\scriptsize] {inferensi} (s6.east);
+\end{tikzpicture}%
+}
+\caption{Diagram Alir 2: Alur matematis 6 langkah pada \textit{Full Gaussian-Weight CNN}. Tidak ada operasi \textit{reshape} ke tabel $(P, C)$; semua operasi tetap berada pada grid spasial $(H, W)$.}
+\label{fig:flow_full_gcnn_steps}
+\end{figure}
+
+\subsection{Step 1: Input Citra 3D dan Zero-Padding}
+Masukan jaringan adalah tensor citra RGB ternormalisasi $X^{(0)} = I \in \mathbb{R}^{H \times W \times 3}$ (bila memakai PyTorch, susunannya $(B, 3, H, W)$). Sebelum masuk lapisan konvolusi dengan ukuran kernel ganjil $k \times k$, fitur masukan $X^{(\ell-1)} \in \mathbb{R}^{H \times W \times C_{\ell-1}}$ diberi \textit{zero-padding} $p = \frac{k-1}{2}$ di sekeliling tepinya menjadi $\tilde{X}^{(\ell-1)} \in \mathbb{R}^{(H+2p)\times(W+2p)\times C_{\ell-1}}$.
+
+\subsection{Step 2: Reparameterization Trick pada Kernel Konvolusi 4D}
+Pada setiap lapisan $\ell \in \{1, \dots, L\}$, parameter yang dilatih adalah rata-rata kernel $M^{(\ell)}$, standar deviasi kernel $\Sigma^{(\ell)}$, dan bias $\mathbf{b}^{(\ell)} \in \mathbb{R}^{C_\ell}$. Untuk membangkitkan $1$ realisasi filter konvolusi acak $K^{(\ell)} \in \mathbb{R}^{C_\ell \times k \times k \times C_{\ell-1}}$ (di PyTorch $(C_\ell, C_{\ell-1}, k, k)$), dibangkitkan tensor acak standar $Z^{(\ell)}$ berukuran sama:
+\begin{mathbox}
+\begin{equation}
+    K^{(\ell)}_{c, u, v, d} = M^{(\ell)}_{c, u, v, d} + \Sigma^{(\ell)}_{c, u, v, d} \cdot Z^{(\ell)}_{c, u, v, d},
+    \qquad Z^{(\ell)}_{c, u, v, d} \sim \mathcal{N}(0, 1),
+    \label{eq:gcnn_reparam}
+\end{equation}
+\end{mathbox}
+di mana $c \in \{1,\dots,C_\ell\}$ indeks filter keluaran, $(u,v) \in \{1,\dots,k\}^2$ posisi spasial di dalam jendela kernel, dan $d \in \{1,\dots,C_{\ell-1}\}$ indeks kanal masukan.
+
+\subsection{Step 3: Forward Pass \texttt{ProbConv2D} pada Lapisan Tersembunyi}
+Untuk setiap lapisan tersembunyi $\ell = 1, \dots, L-1$, kernel acak $K^{(\ell)}$ digeser ke seluruh posisi $(i, j)$ dari $\tilde{X}^{(\ell-1)}$, dijumlahkan lintas seluruh kanal masukan $d$, ditambah bias $b^{(\ell)}_c$, lalu melewati ReLU:
+\begin{mathbox}
+\begin{align}
+    H^{(\ell)}_{i, j, c} &= \sum_{d=1}^{C_{\ell-1}} \sum_{u=1}^{k} \sum_{v=1}^{k}
+    \tilde{X}^{(\ell-1)}_{i+u-1,\, j+v-1,\, d} \cdot K^{(\ell)}_{c, u, v, d} + b^{(\ell)}_c, \label{eq:gcnn_conv} \\
+    X^{(\ell)}_{i, j, c} &= \text{ReLU}\!\left(H^{(\ell)}_{i, j, c}\right) = \max\!\left(0,\, H^{(\ell)}_{i, j, c}\right) \in \mathbb{R}^{H \times W \times C_\ell}. \label{eq:gcnn_relu}
+\end{align}
+\end{mathbox}
+
+\subsection{Step 4: Lapisan Output Konvolusi \texorpdfstring{$1 \times 1$}{1x1} dan Sigmoid}
+Pada lapisan terakhir $\ell = L$ ($C_L = 1$ dan kernel $1 \times 1$), bobotnya juga berdistribusi Gaussian $K^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)} \in \mathbb{R}^{1 \times 1 \times 1 \times C_{L-1}}$. Operasi konvolusi $1 \times 1$ menggabungkan $C_{L-1}$ fitur kontekstual di tiap piksel $(i, j)$ lalu mengubahnya menjadi peta probabilitas $\hat{P} \in (0, 1)^{H \times W}$:
+\begin{equation}
+    H^{(L)}_{i, j} = \sum_{d=1}^{C_{L-1}} X^{(L-1)}_{i, j, d}\, K^{(L)}_{1, 1, 1, d} + b^{(L)}, \qquad
+    \hat{P}_{i, j} = \sigma\!\left(H^{(L)}_{i, j}\right) = \frac{1}{1 + e^{-H^{(L)}_{i, j}}}.
+\end{equation}
+
+\subsection{Step 5: Backpropagation Analitik ke Semua Parameter Distribusi}
+Dengan target biner $Y \in \{0,1\}^{H \times W}$ ($P = H \cdot W$ piksel) serta \textit{MSE loss} $\mathcal{L} = \frac{1}{2P} \sum_{i,j} (\hat{P}_{i,j} - Y_{i,j})^2$:
+\begin{enumerate}\setlength{\itemsep}{2pt}
+    \item \textbf{Galat lokal lapisan output ($L$):}
+    $\delta^{(L)}_{i,j} = \frac{\partial \mathcal{L}}{\partial H^{(L)}_{i,j}} = \frac{1}{P} (\hat{P}_{i,j} - Y_{i,j})\,\hat{P}_{i,j}(1 - \hat{P}_{i,j})$.
+    \item \textbf{Gradien parameter distribusi tiap lapisan $\ell \in \{1,\dots,L\}$} (aturan rantai \textit{reparameterization trick} berlaku identik pada tensor 4D):
+    \begin{mathbox}
+    \begin{align}
+        \frac{\partial \mathcal{L}}{\partial K^{(\ell)}_{c, u, v, d}} &= \sum_{i=1}^{H} \sum_{j=1}^{W}
+        \tilde{X}^{(\ell-1)}_{i+u-1,\, j+v-1,\, d} \cdot \delta^{(\ell)}_{i, j, c}, \label{eq:gcnn_dK} \\
+        \frac{\partial \mathcal{L}}{\partial M^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial K^{(\ell)}}, \qquad
+        \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}} = \frac{\partial \mathcal{L}}{\partial K^{(\ell)}} \odot Z^{(\ell)}, \qquad
+        \frac{\partial \mathcal{L}}{\partial b^{(\ell)}_c} = \sum_{i=1}^{H} \sum_{j=1}^{W} \delta^{(\ell)}_{i, j, c}. \label{eq:gcnn_dMdS}
+    \end{align}
+    \end{mathbox}
+    \item \textbf{Propagasi galat mundur dari lapisan $\ell{+}1$ ke lapisan $\ell$:}
+    Karena setiap elemen masukan $X^{(\ell)}_{i,j,d}$ ikut berkontribusi ke seluruh keluaran tetangga $(i', j')$ yang jendelanya mencakup $(i, j)$, maka:
+    \begin{equation}
+        \frac{\partial \mathcal{L}}{\partial X^{(\ell)}_{i,j,d}} = \sum_{c=1}^{C_{\ell+1}} \sum_{u=1}^{k} \sum_{v=1}^{k}
+        \delta^{(\ell+1)}_{i-u+1+p,\, j-v+1+p,\, c} \cdot K^{(\ell+1)}_{c, u, v, d},
+        \qquad \delta^{(\ell)}_{i,j,d} = \frac{\partial \mathcal{L}}{\partial X^{(\ell)}_{i,j,d}} \cdot \mathbb{I}\!\left(H^{(\ell)}_{i,j,d} > 0\right),
+        \label{eq:gcnn_backprop_x}
+    \end{equation}
+    di mana $\delta^{(\ell+1)}$ di luar batas $1\dots H$ atau $1\dots W$ bernilai $0$ (secara komputasi inilah operasi \textit{transposed convolution} / \texttt{conv\_transpose2d}). Pembaruan bobot dilakukan seperti biasa: $M^{(\ell)} \leftarrow M^{(\ell)} - \eta \frac{\partial \mathcal{L}}{\partial M^{(\ell)}}$ dan $\Sigma^{(\ell)} \leftarrow \Sigma^{(\ell)} - \eta \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}}$.
+\end{enumerate}
+
+\subsection{Step 6: Inferensi Monte Carlo \texorpdfstring{($S = 1000$)}{(S=1000)} pada Seluruh Lapisan}
+Untuk menguji $1$ citra baru $I$, kita bangkitkan \textbf{$S = 1000$ pasang sampel acak $(Z^{(1,s)}, \dots, Z^{(L,s)})$ secara serentak di semua lapisan}, lalu menjalankan Step 2--4 sebanyak $S$ kali sehingga diperoleh $1000$ peta probabilitas $\{\hat{P}^{(1)}, \dots, \hat{P}^{(S)}\} \subset (0,1)^{H\times W}$. Dari sini dihitung rata-rata $\bar{\hat{P}}_{i,j}$, \textit{mask} biner ($\bar{\hat{P}}_{i,j} \ge 0{,}5$), standar deviasi $s_{\hat{P},i,j}$, dan pita persentil $[P_{2{,}5}, P_{97{,}5}]$ untuk tiap piksel.
+
+% =========================================================================
+% BAGIAN 3: CONTOH ALJABAR LENGKAP DENGAN ANGKA KONKRET
+% =========================================================================
+\clearpage
+\section{Contoh Aljabar Lengkap (2-Layer Full Gaussian-Weight CNN)}
+\label{sec:contoh_aljabar}
+
+\noindent Kita terapkan arsitektur \textbf{2-Layer Full Gaussian-Weight CNN} pada citra RGB $3 \times 3 \times 3$ yang sama dengan Dokumen 03---di mana piksel $p_1 = (1,1)$ (\textbf{Background, $y=0$}) dan piksel $p_5 = (2,2)$ (\textbf{Object, $y=1$}) memiliki nilai RGB \textbf{identik persis} $(0{,}8;\; 0{,}4;\; 0{,}3)$:
+\begin{itemize}\setlength{\itemsep}{1pt}
+    \item \textbf{Lapisan 1 (\texttt{ProbConv2D} $3\times 3$ + ReLU):} $C_0 = 3 \to C_1 = 2$, $p = 1$, kernel acak $K^{(1)} = M^{(1)} + \Sigma^{(1)} \odot Z^{(1)} \in \mathbb{R}^{2\times 3\times 3\times 3}$. Kali ini \textbf{bobot kanal Blue tidak nol} agar peran penuh ketiga kanal terlihat jelas.
+    \item \textbf{Lapisan 2 (\texttt{ProbConv2D} $1\times 1$ + Sigmoid):} $C_1 = 2 \to C_2 = 1$, kernel acak $K^{(2)} = M^{(2)} + \Sigma^{(2)} \odot Z^{(2)} \in \mathbb{R}^{1\times 1\times 1\times 2}$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    cellbox/.style={draw=black!50, minimum width=0.80cm, minimum height=0.45cm, font=\scriptsize, anchor=center},
+    p1hl/.style={fill=red!14, draw=dgpred, dashed, very thick},
+    p5hl/.style={fill=green!20, draw=dgpgreen, very thick},
+    bgcell/.style={fill=gray!10},
+    objcell/.style={fill=green!8}
+]
+    % 1. Tiga lembar kanal RGB disusun vertikal
+    \matrix (mG) [matrix of nodes, ampersand replacement=\&, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}4$ \& |[bgcell]| $0{,}2$ \& |[bgcell]| $0{,}2$ \\
+        |[bgcell]| $0{,}2$ \& |[p5hl]| $0{,}4$ \& |[objcell]| $0{,}5$ \\
+        |[bgcell]| $0{,}2$ \& |[objcell]| $0{,}4$ \& |[objcell]| $0{,}5$ \\
+    };
+    \node[above=0.04cm of mG, font=\scriptsize\bfseries, text=dgpgreen] (lblG) {Kanal G ($3{\times}3$)};
+
+    \matrix (mR) [matrix of nodes, ampersand replacement=\&, above=0.40cm of mG, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}8$ \& |[bgcell]| $0{,}2$ \& |[bgcell]| $0{,}2$ \\
+        |[bgcell]| $0{,}2$ \& |[p5hl]| $0{,}8$ \& |[objcell]| $0{,}9$ \\
+        |[bgcell]| $0{,}2$ \& |[objcell]| $0{,}8$ \& |[objcell]| $0{,}9$ \\
+    };
+    \node[above=0.04cm of mR, font=\scriptsize\bfseries, text=dgpred] (lblR) {Kanal R ($3{\times}3$)};
+
+    \matrix (mB) [matrix of nodes, ampersand replacement=\&, below=0.40cm of mG, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}3$ \& |[bgcell]| $0{,}2$ \& |[bgcell]| $0{,}2$ \\
+        |[bgcell]| $0{,}2$ \& |[p5hl]| $0{,}3$ \& |[objcell]| $0{,}3$ \\
+        |[bgcell]| $0{,}2$ \& |[objcell]| $0{,}3$ \& |[objcell]| $0{,}3$ \\
+    };
+    \node[above=0.04cm of mB, font=\scriptsize\bfseries, text=dgpblue] (lblB) {Kanal B ($3{\times}3$)};
+
+    \begin{pgfonlayer}{background}
+        \node[draw=dgpblue!70, dashed, thick, rounded corners=4pt, fill=blue!2, fit=(lblR)(mR)(mG)(mB), inner sep=6pt] (rgbbox) {};
+    \end{pgfonlayer}
+    \node[above=0.10cm of rgbbox, font=\small\bfseries] {Citra RGB $I \in \mathbb{R}^{3\times 3\times 3}$};
+
+    % 2. ProbConv2D Layer 1
+    \node[cnnblock, right=0.65cm of rgbbox] (c1) {\texttt{ProbConv2D} $3{\times}3$\\+ ReLU\\$K^{(1)} = M^{(1)} + \Sigma^{(1)} \odot Z^{(1)}$};
+    \draw[arr] (rgbbox.east) -- (c1.west);
+
+    % 3. Feature Map X1[:,:,0] and X1[:,:,1] (NO reshape!)
+    \matrix (mX1a) [matrix of nodes, ampersand replacement=\&, right=0.70cm of c1, yshift=1.18cm, nodes={draw=black!50, minimum width=0.95cm, minimum height=0.52cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}3565$ \& |[bgcell]| $0{,}5265$ \& |[bgcell]| $0{,}3395$ \\
+        |[bgcell]| $0{,}5155$ \& |[p5hl]| $0{,}8500$ \& |[objcell]| $0{,}6360$ \\
+        |[bgcell]| $0{,}3190$ \& |[objcell]| $0{,}6280$ \& |[objcell]| $0{,}5975$ \\
+    };
+    \node[above=0.06cm of mX1a, font=\scriptsize\bfseries] {Peta Fitur $X^{(1)}_{:,:,1}$ ($3{\times}3$)};
+
+    \matrix (mX1b) [matrix of nodes, ampersand replacement=\&, right=0.70cm of c1, yshift=-1.18cm, nodes={draw=black!50, minimum width=0.95cm, minimum height=0.52cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}5095$ \& |[bgcell]| $0{,}0000$ \& |[bgcell]| $0{,}0000$ \\
+        |[bgcell]| $0{,}0000$ \& |[p5hl]| $0{,}2150$ \& |[objcell]| $0{,}4300$ \\
+        |[bgcell]| $0{,}0025$ \& |[objcell]| $0{,}3605$ \& |[objcell]| $0{,}4595$ \\
+    };
+    \node[above=0.06cm of mX1b, font=\scriptsize\bfseries] {Peta Fitur $X^{(1)}_{:,:,2}$ ($3{\times}3$)};
+
+    \draw[arr] (c1.east) -- (mX1a.west);
+    \draw[arr] (c1.east) -- (mX1b.west);
+
+    % 4. ProbConv2D 1x1 Layer 2
+    \node[dnnblock, right=4.15cm of c1] (c2) {\texttt{ProbConv2D} $1{\times}1$\\+ Sigmoid\\$K^{(2)} = M^{(2)} + \Sigma^{(2)} \odot Z^{(2)}$\\(Ulangi $S{=}1000$ MC)};
+    \draw[arr] (mX1a.east) -- (c2.west);
+    \draw[arr] (mX1b.east) -- (c2.west);
+
+    % 5. Output Heatmap 3x3
+    \matrix (mOut) [matrix of nodes, ampersand replacement=\&, right=0.65cm of c2, nodes={draw=black!50, minimum width=0.92cm, minimum height=0.54cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[fill=blue!12, draw=dgpred, dashed, very thick]| $0{,}335$ \& |[fill=blue!12]| $0{,}472$ \& |[fill=blue!12]| $0{,}353$ \\
+        |[fill=blue!12]| $0{,}465$ \& |[fill=green!24, draw=dgpgreen, very thick]| $0{,}688$ \& |[fill=green!24]| $0{,}546$ \\
+        |[fill=blue!12]| $0{,}347$ \& |[fill=green!24]| $0{,}550$ \& |[fill=green!24]| $0{,}501$ \\
+    };
+    \node[above=0.08cm of mOut, font=\scriptsize\bfseries] {Heatmap MC $\bar{\hat{P}}$ ($3{\times}3$)};
+    \node[below=0.10cm of mOut, font=\scriptsize, align=center] {Mask ($\ge 0{,}5$): $100\%$\\cocok dgn $Y_{\text{2D}}$};
+
+    \draw[arr] (c2.east) -- (mOut.west);
+\end{tikzpicture}%
+}
+
+\vspace{0.25cm}
+\fcolorbox{black!25}{gray!3}{%
+\parbox{0.96\textwidth}{\footnotesize
+\textbf{Keterangan Warna \& Bingkai Label Ground Truth:} \quad
+\tikz[baseline=-0.3ex]{\draw[draw=dgpred, fill=red!14, dashed, very thick] (0,0) rectangle (0.30,0.24);}~$p_1\,(1,1)$ Background ($y=0$), RGB $=(0{,}8;\; 0{,}4;\; 0{,}3)$ \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=dgpgreen, fill=green!20, very thick] (0,0) rectangle (0.30,0.24);}~$p_5\,(2,2)$ Objek ($y=1$), RGB $=(0{,}8;\; 0{,}4;\; 0{,}3)$ (\textit{RGB identik dengan $p_1$}) \\
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=gray!10] (0,0) rectangle (0.30,0.24);}~Piksel Background lain ($y=0$) \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=green!8] (0,0) rectangle (0.30,0.24);}~Piksel Objek lain ($y=1$) \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=blue!12] (0,0) rectangle (0.30,0.24);}~Prediksi BG ($\bar{\hat{p}} < 0{,}5$) \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=green!24] (0,0) rectangle (0.30,0.24);}~Prediksi Objek ($\bar{\hat{p}} \ge 0{,}5$)
+}}
+\caption{Diagram Alir 3: Aliran tensor 2D/3D pada contoh \textit{Full Gaussian-Weight CNN} ($3{\times}3{\times}3 \to 3{\times}3{\times}2 \to 3{\times}3{\times}1$). Kedua lapisan memakai kernel Gaussian $K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$ tanpa \textit{reshape} ke tabel $(P,C)$.}
+\label{fig:flow_concrete_gcnn}
+\end{figure}
+
+\subsection{Spesifikasi Input, Parameter Distribusi, dan Sampel Kernel}
+Citra $I \in \mathbb{R}^{3\times 3\times 3}$ dan target $Y_{\text{2D}}$ diberikan sebagai berikut:
+{\footnotesize\setlength{\arraycolsep}{4pt}
+\begin{equation*}
+I_{:,:,R} = \begin{bmatrix} \mathbf{0{,}8} & 0{,}2 & 0{,}2 \\ 0{,}2 & \mathbf{0{,}8} & 0{,}9 \\ 0{,}2 & 0{,}8 & 0{,}9 \end{bmatrix},\;
+I_{:,:,G} = \begin{bmatrix} \mathbf{0{,}4} & 0{,}2 & 0{,}2 \\ 0{,}2 & \mathbf{0{,}4} & 0{,}5 \\ 0{,}2 & 0{,}4 & 0{,}5 \end{bmatrix},\;
+I_{:,:,B} = \begin{bmatrix} \mathbf{0{,}3} & 0{,}2 & 0{,}2 \\ 0{,}2 & \mathbf{0{,}3} & 0{,}3 \\ 0{,}2 & 0{,}3 & 0{,}3 \end{bmatrix},\;
+Y_{\text{2D}} = \begin{bmatrix} 0 & 0 & 0 \\ 0 & 1 & 1 \\ 0 & 1 & 1 \end{bmatrix}.
+\end{equation*}
+}
+\noindent\textbf{Parameter Lapisan 1 ($M^{(1)}, \Sigma^{(1)}, Z^{(1)}, \mathbf{b}^{(1)}$):} Bias $\mathbf{b}^{(1)} = [0{,}0,\; 0{,}0]$. Bentuk matriks lengkap untuk seluruh $6$ irisan rata-rata $M^{(1)}$ dan $6$ irisan simpangan baku $\Sigma^{(1)}$ berukuran $3\times 3$ adalah:
+{\footnotesize\setlength{\arraycolsep}{3pt}
+\begin{align*}
+M^{(1)}_{1,:,:,R} &= \begin{bmatrix} 0{,}20 & 0{,}20 & 0{,}20 \\ 0{,}20 & 0{,}20 & 0{,}20 \\ 0{,}20 & 0{,}20 & 0{,}20 \end{bmatrix}, &
+M^{(1)}_{1,:,:,G} &= \begin{bmatrix} -0{,}10 & -0{,}10 & -0{,}10 \\ -0{,}10 & -0{,}10 & -0{,}10 \\ -0{,}10 & -0{,}10 & -0{,}10 \end{bmatrix}, &
+M^{(1)}_{1,:,:,B} &= \begin{bmatrix} 0{,}05 & 0{,}05 & 0{,}05 \\ 0{,}05 & 0{,}05 & 0{,}05 \\ 0{,}05 & 0{,}05 & 0{,}05 \end{bmatrix}, \\
+\Sigma^{(1)}_{1,:,:,R} &= \begin{bmatrix} 0{,}02 & 0{,}02 & 0{,}02 \\ 0{,}02 & 0{,}02 & 0{,}02 \\ 0{,}02 & 0{,}02 & 0{,}02 \end{bmatrix}, &
+\Sigma^{(1)}_{1,:,:,G} &= \begin{bmatrix} 0{,}02 & 0{,}02 & 0{,}02 \\ 0{,}02 & 0{,}02 & 0{,}02 \\ 0{,}02 & 0{,}02 & 0{,}02 \end{bmatrix}, &
+\Sigma^{(1)}_{1,:,:,B} &= \begin{bmatrix} 0{,}01 & 0{,}01 & 0{,}01 \\ 0{,}01 & 0{,}01 & 0{,}01 \\ 0{,}01 & 0{,}01 & 0{,}01 \end{bmatrix}, \\[0.3em]
+M^{(1)}_{2,:,:,R} &= \begin{bmatrix} -0{,}10 & -0{,}10 & -0{,}10 \\ -0{,}10 & \mathbf{0{,}80} & -0{,}10 \\ -0{,}10 & -0{,}10 & -0{,}10 \end{bmatrix}, &
+M^{(1)}_{2,:,:,G} &= \begin{bmatrix} 0{,}00 & 0{,}00 & 0{,}00 \\ 0{,}00 & 0{,}00 & 0{,}00 \\ 0{,}00 & 0{,}00 & 0{,}00 \end{bmatrix}, &
+M^{(1)}_{2,:,:,B} &= \begin{bmatrix} 0{,}00 & 0{,}00 & 0{,}00 \\ 0{,}00 & 0{,}00 & 0{,}00 \\ 0{,}00 & 0{,}00 & 0{,}00 \end{bmatrix}, \\
+\Sigma^{(1)}_{2,:,:,R} &= \begin{bmatrix} 0{,}02 & 0{,}02 & 0{,}02 \\ 0{,}02 & 0{,}02 & 0{,}02 \\ 0{,}02 & 0{,}02 & 0{,}02 \end{bmatrix}, &
+\Sigma^{(1)}_{2,:,:,G} &= \begin{bmatrix} 0{,}01 & 0{,}01 & 0{,}01 \\ 0{,}01 & 0{,}01 & 0{,}01 \\ 0{,}01 & 0{,}01 & 0{,}01 \end{bmatrix}, &
+\Sigma^{(1)}_{2,:,:,B} &= \begin{bmatrix} 0{,}01 & 0{,}01 & 0{,}01 \\ 0{,}01 & 0{,}01 & 0{,}01 \\ 0{,}01 & 0{,}01 & 0{,}01 \end{bmatrix}.
+\end{align*}
+}
+Dengan matriks sampel $Z^{(1)}$ berisi bilangan sederhana $\{-1, -0{,}5, 0, +0{,}5, +1\}$, operasi $K^{(1)} = M^{(1)} + \Sigma^{(1)} \odot Z^{(1)}$ menghasilkan dua kernel $3\times 3\times 3$ berikut:
+{\footnotesize\setlength{\arraycolsep}{3pt}
+\begin{align*}
+Z^{(1)}_{1,:,:,R} &= \begin{bmatrix} 1 & 0{,}5 & -1 \\ 0 & 1 & -0{,}5 \\ 0{,}5 & -1 & 1 \end{bmatrix},\;
+Z^{(1)}_{1,:,:,G} = \begin{bmatrix} 0 & -0{,}5 & 1 \\ 1 & -1 & 0{,}5 \\ -0{,}5 & 1 & 0 \end{bmatrix},\;
+Z^{(1)}_{1,:,:,B} = \begin{bmatrix} -1 & 1 & 0 \\ 0{,}5 & 0 & 1 \\ 0 & -0{,}5 & 0{,}5 \end{bmatrix}, \\
+K^{(1)}_{1,:,:,R} &= \begin{bmatrix} 0{,}22 & 0{,}21 & 0{,}18 \\ 0{,}20 & 0{,}22 & 0{,}19 \\ 0{,}21 & 0{,}18 & 0{,}22 \end{bmatrix},\;
+K^{(1)}_{1,:,:,G} = \begin{bmatrix} -0{,}10 & -0{,}11 & -0{,}09 \\ -0{,}08 & -0{,}12 & -0{,}09 \\ -0{,}11 & -0{,}08 & -0{,}10 \end{bmatrix},\;
+K^{(1)}_{1,:,:,B} = \begin{bmatrix} 0{,}040 & 0{,}060 & 0{,}050 \\ 0{,}055 & 0{,}050 & 0{,}060 \\ 0{,}050 & 0{,}045 & 0{,}055 \end{bmatrix}, \\[0.3em]
+Z^{(1)}_{2,:,:,R} &= \begin{bmatrix} -0{,}5 & 0{,}5 & 1 \\ 0 & -1 & 0{,}5 \\ 1 & -0{,}5 & 0 \end{bmatrix},\;
+Z^{(1)}_{2,:,:,G} = \begin{bmatrix} 1 & -1 & 0 \\ -0{,}5 & 1 & -0{,}5 \\ 0 & 0{,}5 & -1 \end{bmatrix},\;
+Z^{(1)}_{2,:,:,B} = \begin{bmatrix} 0 & 0{,}5 & -0{,}5 \\ 1 & 0 & 1 \\ -0{,}5 & 1 & 0{,}5 \end{bmatrix}, \\
+K^{(1)}_{2,:,:,R} &= \begin{bmatrix} -0{,}11 & -0{,}09 & -0{,}08 \\ -0{,}10 & 0{,}78 & -0{,}09 \\ -0{,}08 & -0{,}11 & -0{,}10 \end{bmatrix},\;
+K^{(1)}_{2,:,:,G} = \begin{bmatrix} 0{,}010 & -0{,}010 & 0{,}000 \\ -0{,}005 & 0{,}010 & -0{,}005 \\ 0{,}000 & 0{,}005 & -0{,}010 \end{bmatrix},\;
+K^{(1)}_{2,:,:,B} = \begin{bmatrix} 0{,}000 & 0{,}005 & -0{,}005 \\ 0{,}010 & 0{,}000 & 0{,}010 \\ -0{,}005 & 0{,}010 & 0{,}005 \end{bmatrix}.
+\end{align*}
+}
+\noindent\textbf{Parameter Lapisan 2 ($1\times 1$ Conv):}
+{\footnotesize
+\begin{equation*}
+    M^{(2)} = \begin{bmatrix} 3{,}0 \\ -0{,}1 \end{bmatrix},\quad
+    \Sigma^{(2)} = \begin{bmatrix} 0{,}15 \\ 0{,}10 \end{bmatrix},\quad
+    Z^{(2)} = \begin{bmatrix} 0{,}5 \\ -0{,}5 \end{bmatrix},\quad
+    b^{(2)} = -1{,}62
+    \implies K^{(2)} = M^{(2)} + \Sigma^{(2)} \odot Z^{(2)} = \begin{bmatrix} 3{,}075 \\ -0{,}150 \end{bmatrix}.
+\end{equation*}
+}
+
+\subsection{Perhitungan Forward Pass Lapisan 1 dan Lapisan 2}
+Dengan \textit{zero-padding} $p=1$, \textit{patch} $3\times 3\times 3$ di sekitar $p_1 = (1,1)$ dan $p_5 = (2,2)$ adalah:
+{\footnotesize\setlength{\arraycolsep}{3pt}
+\begin{align*}
+\text{Patch}_{1,1}^{(R)} &= \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0{,}8 & 0{,}2 \\ 0 & 0{,}2 & 0{,}8 \end{bmatrix}, &
+\text{Patch}_{1,1}^{(G)} &= \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0{,}4 & 0{,}2 \\ 0 & 0{,}2 & 0{,}4 \end{bmatrix}, &
+\text{Patch}_{1,1}^{(B)} &= \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0{,}3 & 0{,}2 \\ 0 & 0{,}2 & 0{,}3 \end{bmatrix}, \\[0.3em]
+\text{Patch}_{2,2}^{(R)} &= \begin{bmatrix} 0{,}8 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}8 & 0{,}9 \\ 0{,}2 & 0{,}8 & 0{,}9 \end{bmatrix}, &
+\text{Patch}_{2,2}^{(G)} &= \begin{bmatrix} 0{,}4 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}4 & 0{,}5 \\ 0{,}2 & 0{,}4 & 0{,}5 \end{bmatrix}, &
+\text{Patch}_{2,2}^{(B)} &= \begin{bmatrix} 0{,}3 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}3 & 0{,}3 \\ 0{,}2 & 0{,}3 & 0{,}3 \end{bmatrix}.
+\end{align*}
+}
+Mengalikan masing-masing \textit{patch} dengan kernel sampel $K^{(1)}$ sesuai Persamaan~\eqref{eq:gcnn_conv} (ketiga kanal R, G, dan B aktif dijumlahkan):
+{\footnotesize
+\begin{align*}
+    H^{(1)}_{1,1,1} &= \underbrace{0{,}4260}_{\text{kanal } R} + \underbrace{(-0{,}1220)}_{\text{kanal } G} + \underbrace{0{,}0525}_{\text{kanal } B} = \mathbf{0{,}3565}, &
+    H^{(1)}_{1,1,2} &= \underbrace{0{,}5040}_{\text{kanal } R} + \underbrace{0{,}0000}_{\text{kanal } G} + \underbrace{0{,}0055}_{\text{kanal } B} = \mathbf{0{,}5095}, \\
+    H^{(1)}_{2,2,1} &= \underbrace{1{,}0250}_{\text{kanal } R} + \underbrace{(-0{,}2930)}_{\text{kanal } G} + \underbrace{0{,}1180}_{\text{kanal } B} = \mathbf{0{,}8500}, &
+    H^{(1)}_{2,2,2} &= \underbrace{0{,}2070}_{\text{kanal } R} + \underbrace{(-0{,}0005)}_{\text{kanal } G} + \underbrace{0{,}0085}_{\text{kanal } B} = \mathbf{0{,}2150}.
+\end{align*}
+}
+Sebagai contoh pengecekan manual untuk kanal Blue pada $H^{(1)}_{1,1,1}$:
+$0{,}3(0{,}050) + 0{,}2(0{,}060) + 0{,}2(0{,}045) + 0{,}3(0{,}055) = 0{,}0150 + 0{,}0120 + 0{,}0090 + 0{,}0165 = 0{,}0525$.
+
+\noindent Mengulang perhitungan untuk seluruh $9$ posisi, menerapkan ReLU, lalu meneruskannya ke Lapisan 2 ($H^{(2)}_{i,j} = 3{,}075\, X^{(1)}_{i,j,1} - 0{,}150\, X^{(1)}_{i,j,2} - 1{,}62$ dan $\hat{P}_{i,j} = \sigma(H^{(2)}_{i,j})$) menghasilkan:
+{\footnotesize\setlength{\arraycolsep}{3.5pt}
+\begin{align*}
+    H^{(1)}_{:,:,1} &= \begin{bmatrix} 0{,}3565 & 0{,}5265 & 0{,}3395 \\ 0{,}5155 & 0{,}8500 & 0{,}6360 \\ 0{,}3190 & 0{,}6280 & 0{,}5975 \end{bmatrix}, &
+    H^{(1)}_{:,:,2} &= \begin{bmatrix} 0{,}5095 & -0{,}1315 & -0{,}0200 \\ -0{,}1060 & 0{,}2150 & 0{,}4300 \\ 0{,}0025 & 0{,}3605 & 0{,}4595 \end{bmatrix}, \\
+    X^{(1)}_{:,:,1} &= \text{ReLU}(H^{(1)}_{:,:,1}) = \begin{bmatrix} 0{,}3565 & 0{,}5265 & 0{,}3395 \\ 0{,}5155 & 0{,}8500 & 0{,}6360 \\ 0{,}3190 & 0{,}6280 & 0{,}5975 \end{bmatrix}, &
+    X^{(1)}_{:,:,2} &= \text{ReLU}(H^{(1)}_{:,:,2}) = \begin{bmatrix} 0{,}5095 & 0{,}0000 & 0{,}0000 \\ 0{,}0000 & 0{,}2150 & 0{,}4300 \\ 0{,}0025 & 0{,}3605 & 0{,}4595 \end{bmatrix}, \\[0.3em]
+    H^{(2)} &= \begin{bmatrix} -0{,}6002 & -0{,}0010 & -0{,}5760 \\ -0{,}0348 & +0{,}9615 & +0{,}2712 \\ -0{,}6395 & +0{,}2570 & +0{,}1484 \end{bmatrix}, &
+    \hat{P} &= \sigma(H^{(2)}) = \begin{bmatrix} 0{,}3543 & 0{,}4997 & 0{,}3598 \\ 0{,}4913 & \mathbf{0{,}7234} & \mathbf{0{,}5674} \\ 0{,}3454 & \mathbf{0{,}5639} & \mathbf{0{,}5370} \end{bmatrix},
+\end{align*}
+}
+dengan nilai \textit{MSE loss} untuk $N = 9$ piksel:
+\begin{equation}
+    \mathcal{L} = \frac{1}{2(9)} \sum_{i=1}^{3} \sum_{j=1}^{3} \left(\hat{P}_{i,j} - Y_{i,j}\right)^2 = \mathbf{0{,}085199}.
+\end{equation}
+
+\subsection{Backward Pass Analitik \& Pembaruan Parameter (\texorpdfstring{$\eta = 0{,}5$}{lr=0.5})}
+\paragraph{1. Gradien dan Update Lapisan 2:}
+Menggunakan $\delta^{(2)}_{i,j} = \frac{1}{9}(\hat{P}_{i,j} - Y_{i,j})\,\hat{P}_{i,j}(1 - \hat{P}_{i,j})$ serta Persamaan~\eqref{eq:gcnn_dK}--\eqref{eq:gcnn_dMdS}:
+{\footnotesize\setlength{\arraycolsep}{3.5pt}
+\begin{align*}
+    \delta^{(2)} &= \begin{bmatrix} +0{,}009006 & +0{,}013882 & +0{,}009210 \\ +0{,}013643 & -0{,}006149 & -0{,}011799 \\ +0{,}008676 & -0{,}011916 & -0{,}012790 \end{bmatrix}, &
+    \nabla M^{(2)} &= \begin{bmatrix} -0{,}004409 \\ -0{,}011958 \end{bmatrix}, &
+    \nabla \Sigma^{(2)} &= \begin{bmatrix} -0{,}002204 \\ +0{,}005979 \end{bmatrix}, \\
+    M^{(2)}_{\text{baru}} &= \begin{bmatrix} 3{,}002204 \\ -0{,}094021 \end{bmatrix}, &
+    \Sigma^{(2)}_{\text{baru}} &= \begin{bmatrix} 0{,}151102 \\ 0{,}097011 \end{bmatrix}, &
+    \nabla b^{(2)} &= +0{,}011764,\quad b^{(2)}_{\text{baru}} = -1{,}625882.
+\end{align*}
+}
+
+\paragraph{2. Propagasi Mundur ke Lapisan 1:}
+Dengan Persamaan~\eqref{eq:gcnn_backprop_x} ($\delta^{(1)}_{:,:,c} = \delta^{(2)} K^{(2)}_{c} \odot \mathbb{I}(H^{(1)}_{:,:,c} > 0)$):
+{\footnotesize\setlength{\arraycolsep}{3.5pt}
+\begin{align*}
+    \delta^{(1)}_{:,:,1} &= \begin{bmatrix} +0{,}027693 & +0{,}042687 & +0{,}028322 \\ +0{,}041952 & -0{,}018907 & -0{,}036281 \\ +0{,}026679 & -0{,}036641 & -0{,}039329 \end{bmatrix}, &
+    \delta^{(1)}_{:,:,2} &= \begin{bmatrix} -0{,}001351 & 0 & 0 \\ 0 & +0{,}000922 & +0{,}001770 \\ -0{,}001301 & +0{,}001787 & +0{,}001918 \end{bmatrix},
+\end{align*}
+}
+dan bias lapisan 1: $\nabla \mathbf{b}^{(1)} = [+0{,}036174,\; +0{,}003746] \implies \mathbf{b}^{(1)}_{\text{baru}} = [-0{,}018087,\; -0{,}001873]$.
+
+\noindent Selanjutnya, menerapkan korelasi $\nabla M^{(1)}_{c,:,:,d} = \nabla K^{(1)}_{c,:,:,d} = \sum_{i,j} \delta^{(1)}_{i,j,c}\, \text{Patch}_{i,j}^{(d)}$ dan $\nabla \Sigma^{(1)} = \nabla K^{(1)} \odot Z^{(1)}$ memberikan seluruh $12$ matriks gradien Lapisan 1 ($2$ filter $\times$ $3$ kanal untuk $\nabla M^{(1)}$ dan $\nabla \Sigma^{(1)}$):
+{\footnotesize\setlength{\arraycolsep}{3pt}
+\begin{align*}
+    \nabla M^{(1)}_{1,:,:,R} &= \begin{bmatrix} -0{,}061173 & -0{,}036849 & -0{,}007025 \\ -0{,}031784 & -0{,}062405 & +0{,}018987 \\ -0{,}001612 & +0{,}025789 & +0{,}077118 \end{bmatrix}, &
+    \nabla \Sigma^{(1)}_{1,:,:,R} &= \begin{bmatrix} -0{,}061173 & -0{,}018425 & +0{,}007025 \\ 0 & -0{,}062405 & -0{,}009493 \\ -0{,}000806 & -0{,}025789 & +0{,}077118 \end{bmatrix}, \\[0.25em]
+    \nabla M^{(1)}_{1,:,:,G} &= \begin{bmatrix} -0{,}037879 & -0{,}023242 & -0{,}003040 \\ -0{,}018615 & -0{,}021019 & +0{,}013754 \\ +0{,}001572 & +0{,}019461 & +0{,}039748 \end{bmatrix}, &
+    \nabla \Sigma^{(1)}_{1,:,:,G} &= \begin{bmatrix} 0 & +0{,}011621 & -0{,}001520 \\ -0{,}018615 & +0{,}021019 & +0{,}006877 \\ -0{,}000786 & +0{,}019461 & 0 \end{bmatrix}, \\[0.25em]
+    \nabla M^{(1)}_{1,:,:,B} &= \begin{bmatrix} -0{,}032055 & -0{,}015907 & +0{,}001620 \\ -0{,}015322 & -0{,}003112 & +0{,}018001 \\ +0{,}002368 & +0{,}018675 & +0{,}028027 \end{bmatrix}, &
+    \nabla \Sigma^{(1)}_{1,:,:,B} &= \begin{bmatrix} +0{,}032055 & -0{,}015907 & 0 \\ -0{,}007661 & 0 & +0{,}018001 \\ 0 & -0{,}009338 & +0{,}014014 \end{bmatrix}, \\[0.35em]
+    \nabla M^{(1)}_{2,:,:,R} &= \begin{bmatrix} +0{,}002984 & +0{,}003435 & +0{,}000752 \\ +0{,}003493 & +0{,}004146 & +0{,}001127 \\ +0{,}001600 & +0{,}002060 & -0{,}000251 \end{bmatrix}, &
+    \nabla \Sigma^{(1)}_{2,:,:,R} &= \begin{bmatrix} -0{,}001492 & +0{,}001717 & +0{,}000752 \\ 0 & -0{,}004146 & +0{,}000564 \\ +0{,}001600 & -0{,}001030 & 0 \end{bmatrix}, \\[0.25em]
+    \nabla M^{(1)}_{2,:,:,G} &= \begin{bmatrix} +0{,}001848 & +0{,}001952 & +0{,}000558 \\ +0{,}002017 & +0{,}002127 & +0{,}000564 \\ +0{,}000892 & +0{,}000984 & -0{,}000079 \end{bmatrix}, &
+    \nabla \Sigma^{(1)}_{2,:,:,G} &= \begin{bmatrix} +0{,}001848 & -0{,}001952 & 0 \\ -0{,}001009 & +0{,}002127 & -0{,}000282 \\ 0 & +0{,}000492 & +0{,}000079 \end{bmatrix}, \\[0.25em]
+    \nabla M^{(1)}_{2,:,:,B} &= \begin{bmatrix} +0{,}001564 & +0{,}001390 & +0{,}000330 \\ +0{,}001648 & +0{,}001254 & +0{,}000152 \\ +0{,}000715 & +0{,}000537 & -0{,}000129 \end{bmatrix}, &
+    \nabla \Sigma^{(1)}_{2,:,:,B} &= \begin{bmatrix} 0 & +0{,}000695 & -0{,}000165 \\ +0{,}001648 & 0 & +0{,}000152 \\ -0{,}000358 & +0{,}000537 & -0{,}000064 \end{bmatrix}.
+\end{align*}
+}
+Dengan aturan pembaruan $M^{(1)}_{\text{baru}} = M^{(1)} - \eta \nabla M^{(1)}$ dan $\Sigma^{(1)}_{\text{baru}} = \Sigma^{(1)} - \eta \nabla \Sigma^{(1)}$ ($\eta = 0{,}5$), diperoleh seluruh $12$ matriks parameter Lapisan 1 yang telah diperbarui:
+{\footnotesize\setlength{\arraycolsep}{3pt}
+\begin{align*}
+    M^{(1)}_{1,:,:,R,\text{baru}} &= \begin{bmatrix} 0{,}230587 & 0{,}218425 & 0{,}203513 \\ 0{,}215892 & 0{,}231203 & 0{,}190507 \\ 0{,}200806 & 0{,}187105 & 0{,}161441 \end{bmatrix}, &
+    \Sigma^{(1)}_{1,:,:,R,\text{baru}} &= \begin{bmatrix} 0{,}050587 & 0{,}029212 & 0{,}016487 \\ 0{,}020000 & 0{,}051203 & 0{,}024747 \\ 0{,}020403 & 0{,}032895 & -0{,}018559 \end{bmatrix}, \\[0.25em]
+    M^{(1)}_{1,:,:,G,\text{baru}} &= \begin{bmatrix} -0{,}081061 & -0{,}088379 & -0{,}098480 \\ -0{,}090693 & -0{,}089490 & -0{,}106877 \\ -0{,}100786 & -0{,}109731 & -0{,}119874 \end{bmatrix}, &
+    \Sigma^{(1)}_{1,:,:,G,\text{baru}} &= \begin{bmatrix} 0{,}020000 & 0{,}014190 & 0{,}020760 \\ 0{,}029307 & 0{,}009490 & 0{,}016561 \\ 0{,}020393 & 0{,}010269 & 0{,}020000 \end{bmatrix}, \\[0.25em]
+    M^{(1)}_{1,:,:,B,\text{baru}} &= \begin{bmatrix} 0{,}066028 & 0{,}057954 & 0{,}049190 \\ 0{,}057661 & 0{,}051556 & 0{,}041000 \\ 0{,}048816 & 0{,}040662 & 0{,}035986 \end{bmatrix}, &
+    \Sigma^{(1)}_{1,:,:,B,\text{baru}} &= \begin{bmatrix} -0{,}006028 & 0{,}017954 & 0{,}010000 \\ 0{,}013831 & 0{,}010000 & 0{,}001000 \\ 0{,}010000 & 0{,}014669 & 0{,}002993 \end{bmatrix}, \\[0.35em]
+    M^{(1)}_{2,:,:,R,\text{baru}} &= \begin{bmatrix} -0{,}101492 & -0{,}101717 & -0{,}100376 \\ -0{,}101746 & 0{,}797927 & -0{,}100564 \\ -0{,}100800 & -0{,}101030 & -0{,}099875 \end{bmatrix}, &
+    \Sigma^{(1)}_{2,:,:,R,\text{baru}} &= \begin{bmatrix} 0{,}020746 & 0{,}019141 & 0{,}019624 \\ 0{,}020000 & 0{,}022073 & 0{,}019718 \\ 0{,}019200 & 0{,}020515 & 0{,}020000 \end{bmatrix}, \\[0.25em]
+    M^{(1)}_{2,:,:,G,\text{baru}} &= \begin{bmatrix} -0{,}000924 & -0{,}000976 & -0{,}000279 \\ -0{,}001009 & -0{,}001064 & -0{,}000282 \\ -0{,}000446 & -0{,}000492 & 0{,}000040 \end{bmatrix}, &
+    \Sigma^{(1)}_{2,:,:,G,\text{baru}} &= \begin{bmatrix} 0{,}009076 & 0{,}010976 & 0{,}010000 \\ 0{,}010504 & 0{,}008936 & 0{,}010141 \\ 0{,}010000 & 0{,}009754 & 0{,}009960 \end{bmatrix}, \\[0.25em]
+    M^{(1)}_{2,:,:,B,\text{baru}} &= \begin{bmatrix} -0{,}000782 & -0{,}000695 & -0{,}000165 \\ -0{,}000824 & -0{,}000627 & -0{,}000076 \\ -0{,}000358 & -0{,}000269 & 0{,}000064 \end{bmatrix}, &
+    \Sigma^{(1)}_{2,:,:,B,\text{baru}} &= \begin{bmatrix} 0{,}010000 & 0{,}009653 & 0{,}010083 \\ 0{,}009176 & 0{,}010000 & 0{,}009924 \\ 0{,}010179 & 0{,}009731 & 0{,}010032 \end{bmatrix}.
+\end{align*}
+}
+\noindent\textit{Catatan \& verifikasi numerik:} Karena pada ilustrasi ini dipakai $\eta = 0{,}5$ yang cukup besar terhadap $\Sigma^{(1)} = 0{,}01\text{--}0{,}02$, dua elemen $\Sigma^{(1)}_{\text{baru}}$ bernilai negatif (dalam implementasi kode nyata dengan $\eta$ kecil atau parameterisasi positif, simpangan baku dijaga $\ge 0$). Uji \textit{central finite-difference} ($\varepsilon = 10^{-6}$) pada keenam tensor parameter ($M^{(1)}$, $\Sigma^{(1)}$, $\mathbf{b}^{(1)}$, $M^{(2)}$, $\Sigma^{(2)}$, $b^{(2)}$) menghasilkan galat maksimum $\mathbf{2{,}34 \times 10^{-11}}$ ($\ll 10^{-8}$).
+
+\subsection{Hasil Inferensi Monte Carlo \texorpdfstring{($S = 1000$)}{(S=1000)} pada Kedua Lapisan}
+Dengan menyampel $S = 1000$ pasang $(Z^{(1,s)}, Z^{(2,s)})$ secara serentak di \textbf{kedua lapisan konvolusi}, diperoleh distribusi prediksi pada piksel kritis $p_1$ vs $p_5$ beserta peta segmentasi $3\times 3$:
+{\footnotesize
+\begin{align*}
+    p_1\,(1,1)\; [\text{BG, } y=0] &: \quad \bar{\hat{p}}_1 = \mathbf{0{,}3350} < 0{,}5, \quad s_{\hat{p},1} = 0{,}0241, \quad [P_{2{,}5}, P_{50}, P_{97{,}5}] = [0{,}2889,\; 0{,}3342,\; 0{,}3807] \implies \hat{y}_1 = \mathbf{0}, \\
+    p_5\,(2,2)\; [\text{Obj, } y=1] &: \quad \bar{\hat{p}}_5 = \mathbf{0{,}6876} \ge 0{,}5, \quad s_{\hat{p},5} = 0{,}0390, \quad [P_{2{,}5}, P_{50}, P_{97{,}5}] = [0{,}6059,\; 0{,}6892,\; 0{,}7620] \implies \hat{y}_5 = \mathbf{1}.
+\end{align*}
+}
+\begin{equation}
+    \text{Heatmap } \bar{\hat{P}}_{3\times 3} = \begin{bmatrix}
+        0{,}3350 & 0{,}4715 & 0{,}3530 \\
+        0{,}4646 & \mathbf{0{,}6876} & \mathbf{0{,}5458} \\
+        0{,}3474 & \mathbf{0{,}5495} & \mathbf{0{,}5014}
+    \end{bmatrix}
+    \;\xrightarrow{\bar{\hat{p}} \ge 0{,}5}\;
+    \text{Prediksi Mask } \hat{Y}_{\text{2D}} = \begin{bmatrix}
+        0 & 0 & 0 \\
+        0 & 1 & 1 \\
+        0 & 1 & 1
+    \end{bmatrix} = Y_{\text{2D}}.
+\end{equation}
+
+% =========================================================================
+% BAGIAN 4: PERBANDINGAN & REKOMENDASI IMPLEMENTASI
+% =========================================================================
+\section{Perbandingan Ringkas \& Pilihan Implementasi di TA}
+\label{sec:perbandingan_ringkas}
+
+\begin{table}[H]
+\centering
+\caption{Ringkasan perbandingan CNN Vanila, Hybrid (Dokumen 03), dan Full Gaussian-Weight CNN (Dokumen ini).}
+\label{tab:ringkas_full_gcnn}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.9cm}XXX@{}}
+\toprule
+\textbf{Aspek} & \textbf{CNN Vanila} & \textbf{Hybrid (CNN $\to$ DNN Berdistribusi)} & \textbf{Full Gaussian-Weight CNN} \\
+\midrule
+\textbf{Bobot Lapisan} & Skalar deterministik $F^{(\ell)}$ & CNN: deterministik $F^{(c)}$; Kepala DNN: $M + \Sigma \odot Z$ & \textbf{Semua lapisan:} kernel 4D $K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$ \\
+\textbf{Perlu Reshape $(H,W,C)\to(P,C)$?} & Tidak & Ya (di depan DNN) & \textbf{Tidak} (semua operasi di grid 2D/3D) \\
+\textbf{Kebutuhan \textit{Pretrained}} & Bisa \textit{from scratch} / \textit{pretrained} & Paling kuat jika memakai \textit{pretrained} & \textbf{100\% murni \textit{from scratch}} \\
+\textbf{Ketidakpastian ($s_{\hat{p}}, P_q$)} & Tidak ada & Hanya berasal dari lapisan kepala DNN & \textbf{Menyeluruh} dari ekstraksi fitur hingga output \\
+\textbf{Biaya Inferensi $S{=}1000$} & $1{\times}$ \textit{forward pass} (sangat cepat) & CNN $1{\times}$, kepala DNN $1000{\times}$ (cepat) & Seluruh CNN $S{\times}$ (di GPU memakai \textit{mini-batch} $S$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Catatan Memilih Arsitektur:}
+\begin{itemize}\setlength{\itemsep}{1pt}
+    \item Untuk memahami matematika paling sederhana $\to$ pilih \textbf{Lurus Sederhana (\textit{Flat})} atau \textbf{Lurus Jarak Pandang Lebar (\textit{Dilated})}.
+    \item Untuk hasil segmentasi terbaik di \textit{Oxford-IIIT Pet} maupun \textit{Kvasir-SEG} $\to$ pilih \textbf{Mini Probabilistic U-Net} (memakai blok \texttt{ProbConv2D} yang persis sama, hanya ditambah \textit{pooling}, \textit{upsampling}, dan \textit{skip connection}).
+\end{itemize}
+
+\end{document}

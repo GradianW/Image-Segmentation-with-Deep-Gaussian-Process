@@ -1,0 +1,1793 @@
+\documentclass[11pt,a4paper]{article}
+
+% =========================================================================
+% PAKET-PAKET UTAMA
+% =========================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{geometry}
+\geometry{top=2.0cm, bottom=2.0cm, left=2.0cm, right=2.0cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{mdframed}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, matrix, calc}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black,
+    pdfencoding=auto,
+    psdextra
+}
+\pdfstringdefDisableCommands{%
+  \def\boldsymbol#1{#1}%
+  \def\bm#1{#1}%
+  \def\mathbf#1{#1}%
+}
+
+% =========================================================================
+% WARNA & KOTAK KUSTOM
+% =========================================================================
+\definecolor{dgpblue}{RGB}{26, 82, 118}
+\definecolor{dgpred}{RGB}{148, 49, 38}
+\definecolor{dgpgreen}{RGB}{30, 110, 65}
+\definecolor{dgporange}{RGB}{180, 95, 6}
+\definecolor{dgpgray}{RGB}{90, 98, 106}
+
+\newmdenv[
+    linecolor=dgpblue,
+    outerlinewidth=1.2pt,
+    roundcorner=4pt,
+    innertopmargin=6pt,
+    innerbottommargin=6pt,
+    innerrightmargin=10pt,
+    innerleftmargin=10pt,
+    backgroundcolor=blue!2,
+    nobreak=true
+]{mathbox}
+
+\newmdenv[
+    linecolor=dgpred,
+    outerlinewidth=1.2pt,
+    roundcorner=4pt,
+    innertopmargin=6pt,
+    innerbottommargin=6pt,
+    innerrightmargin=10pt,
+    innerleftmargin=10pt,
+    backgroundcolor=red!2,
+    nobreak=true
+]{notebox}
+
+% Gaya TikZ global
+\tikzset{
+    block/.style={
+        rectangle, rounded corners=3pt, draw=dgpblue, fill=blue!5,
+        thick, minimum height=0.9cm, align=center, font=\small, inner sep=5pt
+    },
+    cnnblock/.style={
+        rectangle, rounded corners=3pt, draw=dgporange, fill=orange!7,
+        thick, minimum height=0.9cm, align=center, font=\small, inner sep=5pt
+    },
+    dnnblock/.style={
+        rectangle, rounded corners=3pt, draw=dgpgreen, fill=green!6,
+        thick, minimum height=0.9cm, align=center, font=\small, inner sep=5pt
+    },
+    outblock/.style={
+        rectangle, rounded corners=3pt, draw=dgpred, fill=red!5,
+        thick, minimum height=0.9cm, align=center, font=\small, inner sep=5pt
+    },
+    grayblock/.style={
+        rectangle, rounded corners=3pt, draw=dgpgray, fill=gray!8,
+        thick, minimum height=0.85cm, align=center, font=\small, inner sep=5pt
+    },
+    arr/.style={-{Stealth[length=2.2mm, width=1.6mm]}, thick, color=dgpblue!85!black},
+    bparr/.style={-{Stealth[length=2.2mm, width=1.6mm]}, thick, dashed, color=dgpred},
+    tensor/.style={font=\scriptsize\ttfamily, text=black!80}
+}
+
+% =========================================================================
+% INFORMASI DOKUMEN
+% =========================================================================
+\title{
+    \vspace{-1.4cm}
+    \textbf{\Large PANDUAN KONSEPTUAL \& ALJABAR:\\
+    Penerapan Convolutional Neural Network (CNN) sebagai Input\\
+    Model DNN Bobot Berdistribusi Gaussian} \\[0.3em]
+}
+\author{Materi Pendamping Tugas Akhir --- Segmentasi Citra Probabilistik}
+\date{\vspace{-0.4cm} 8 Desember 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.9cm}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{2pt}
+
+\begin{abstract}
+\noindent Dokumen ini menjelaskan langkah demi langkah bagaimana \textit{Convolutional Neural Network} (CNN) diterapkan sebagai penghasil representasi input (\textit{feature extractor}) bagi model \textbf{Deep Neural Network (DNN) berbobot distribusi Gaussian} yang telah dibangun pada Bimbingan \#10--\#12. Pembahasan mencakup intuisi mengapa representasi \textit{pixel-wise} RGB murni belum cukup, formulasi matematis \textit{step-by-step} beserta diagram alir, contoh perhitungan aljabar lengkap dari citra RGB $3 \times 3 \times 3$ hingga \textit{backpropagation} dan inferensi Monte Carlo ($S = 1000$), contoh perhitungan tambahan pada citra berukuran $7 \times 6 \times 3$ dengan kernel $2 \times 2$ (termasuk \textit{asymmetric zero-padding}) hingga terbentuk matriks $X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$, serta perbandingannya dengan CNN vanila.
+\end{abstract}
+
+% =========================================================================
+% BAGIAN 1: INTUISI & PERBANDINGAN 3 PARADIGMA
+% =========================================================================
+\section{Mengapa CNN Sebagai Input \& Perbandingan Tiga Paradigma}
+\label{sec:paradigma}
+
+Pada model \textit{pixel-wise} RGB saat ini, setiap piksel $(i, j)$ dari citra berukuran $H \times W \times 3$ hanya diwakili oleh $3$ angka warnanya sendiri: $\mathbf{x}_{i,j} = [r_{i,j},\; g_{i,j},\; b_{i,j}] \in [0,1]^3$. Akibatnya, jika terdapat dua piksel dengan nilai RGB identik---misalnya piksel $p_1$ berada di \textbf{mukosa sehat / latar belakang} ($y=0$) dan piksel $p_5$ berada di \textbf{polip / objek} ($y=1$)---maka vektor input keduanya ke DNN adalah \textbf{sama persis}. Secara matematis, sebuah fungsi $f(\mathbf{x})$ tidak mungkin memetakan satu titik $\mathbf{x}$ yang sama ke dua keluaran target yang berbeda.
+
+\begin{notebox}
+\textbf{Kunci Utama Integrasi CNN $\to$ DNN Bobot Berdistribusi:}\\
+Model DNN Anda pada dasarnya menerima matriks tabel berdimensi $\mathbb{R}^{P \times n_0}$, di mana $P = H \cdot W$ adalah jumlah piksel dan $n_0$ adalah jumlah fitur tiap piksel. Selama ini kita memakai $n_0 = 3$ (RGB). Dengan meletakkan \textbf{CNN} di bagian depan, tiap piksel tidak lagi hanya membawa $3$ nilai RGB, melainkan $C$ nilai fitur kontekstual yang sudah membaca warna, tepi, dan tekstur dari \textbf{tetangga di sekitarnya}. Matriks $X_{\text{CNN}} \in \mathbb{R}^{P \times C}$ inilah yang masuk ke model DNN Anda tanpa mengubah rumus \textit{reparameterization trick} maupun \textit{Monte Carlo}!
+\end{notebox}
+
+\noindent Secara keseluruhan, ada tiga paradigma arsitektur yang perlu dibedakan:
+\begin{enumerate}\setlength{\itemsep}{2pt}
+    \item \textbf{Model Saat Ini (\textit{Pixel-Wise} RGB $\to$ DNN Berdistribusi):} Citra langsung di-\textit{reshape} menjadi $(P, 3)$. Sangat hemat parameter, tetapi buta konteks spasial.
+    \item \textbf{Model Hybrid (CNN sebagai Input $\to$ DNN Berdistribusi) [Fokus Bagian 2--3]:} CNN mengubah citra $(H, W, 3)$ menjadi peta fitur $(H, W, C)$, lalu di-\textit{reshape} menjadi matriks $X_{\text{CNN}} \in \mathbb{R}^{P \times C}$ untuk diproses oleh DNN bobot berdistribusi Anda ($n_0 = C$).
+    \item \textbf{Full Gaussian-Weight CNN (End-to-End):} Tidak perlu \textit{reshape} ke $(P, C)$; setiap lapisan konvolusi langsung memiliki filter 4D berdistribusi $K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$ (dibahas pada Bagian~\ref{sec:full_gcnn_vs_vanila}).
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.45cm and 0.65cm]
+    % Jalur 1: Pixel-wise saat ini
+    \node[grayblock] (p1_img) {Citra Input\\$(H, W, 3)$};
+    \node[grayblock, right=of p1_img] (p1_flat) {Flatten Piksel\\$X \in \mathbb{R}^{P \times 3}$};
+    \node[dnnblock, right=of p1_flat] (p1_dnn) {DNN Berdistribusi\\$W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$};
+    \node[outblock, right=of p1_dnn] (p1_out) {Mask + Uncertainty\\$(H, W)$};
+    \node[left=0.35cm of p1_img, font=\bfseries\small, align=right, text=dgpgray] (lbl1) {(1) Saat Ini\\(\textit{Pixel-Wise})};
+
+    \draw[arr] (p1_img) -- (p1_flat);
+    \draw[arr] (p1_flat) -- (p1_dnn);
+    \draw[arr] (p1_dnn) -- (p1_out);
+
+    % Jalur 2: Hybrid CNN -> DNN Berdistribusi (Fokus Utama)
+    \node[block, below=0.95cm of p1_img] (p2_img) {Citra Input\\$I \in \mathbb{R}^{H \times W \times 3}$};
+    \node[cnnblock, right=0.55cm of p2_img] (p2_cnn) {CNN Feature\\Extractor ($C$ filter)};
+    \node[block, right=0.55cm of p2_cnn] (p2_fm) {Feature Map\\$A \in \mathbb{R}^{H \times W \times C}$};
+    \node[block, right=0.55cm of p2_fm] (p2_flat) {\textbf{Reshape Spasial}\\$X_{\text{CNN}} \in \mathbb{R}^{P \times C}$};
+    \node[dnnblock, right=0.55cm of p2_flat] (p2_dnn) {DNN Berdistribusi\\($n_0 = C$)};
+    \node[outblock, right=0.55cm of p2_dnn] (p2_out) {Reshape $\to (H,W)$\\Mask + Peta $s_{\hat{p}}$};
+    \node[left=0.35cm of p2_img, font=\bfseries\small, align=right, text=dgporange] (lbl2) {(2) Hybrid CNN\\(Fokus Dokumen)};
+
+    \draw[arr] (p2_img) -- (p2_cnn);
+    \draw[arr] (p2_cnn) -- (p2_fm);
+    \draw[arr] (p2_fm) -- (p2_flat);
+    \draw[arr] (p2_flat) -- (p2_dnn);
+    \draw[arr] (p2_dnn) -- (p2_out);
+
+    % Jalur 3: Full Gaussian-Weight CNN
+    \node[block, below=0.95cm of p2_img] (p3_img) {Tensor Citra\\$(B, 3, H, W)$};
+    \node[cnnblock, right=0.8cm of p3_img] (p3_conv) {ProbConv2D Layers\\$K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$};
+    \node[dnnblock, right=0.8cm of p3_conv] (p3_sig) {Conv2D $1{\times}1$\\+ Sigmoid};
+    \node[outblock, right=0.8cm of p3_sig] (p3_out) {Peta Prob. MC $S{=}1000$\\$(H, W)$};
+    \node[left=0.35cm of p3_img, font=\bfseries\small, align=right, text=dgpblue] (lbl3) {(3) Full Gaussian\\Weight CNN};
+
+    \draw[arr] (p3_img) -- (p3_conv);
+    \draw[arr] (p3_conv) -- (p3_sig);
+    \draw[arr] (p3_sig) -- (p3_out);
+
+    % Kotak highlight jalur 2
+    \begin{pgfonlayer}{background}
+        \node[draw=dgporange, dashed, thick, rounded corners=5pt, fill=orange!3, fit=(lbl2)(p2_img)(p2_out), inner sep=5pt] {};
+    \end{pgfonlayer}
+\end{tikzpicture}%
+}
+\caption{Diagram Alir 1: Perbandingan jalur aliran tensor pada (1) \textit{Pixel-Wise} RGB saat ini, (2) Hybrid CNN sebagai input model DNN bobot berdistribusi, dan (3) \textit{Full Gaussian-Weight CNN}.}
+\label{fig:flow_3_paradigms}
+\end{figure}
+
+% =========================================================================
+% BAGIAN 2: STEP-BY-STEP FORMULASI MATEMATIS
+% =========================================================================
+\clearpage
+\section{Langkah Demi Langkah: Menerapkan CNN sebagai Input Model DNN}
+\label{sec:step_by_step}
+
+\noindent Bagian ini merinci $6$ tahap terstruktur dari citra mentah hingga peta segmentasi dan pita ketidakpastian. Alur lengkap maju (\textit{forward}), pemetaan bentuk matriks (\textit{reshape}), Monte Carlo, dan aliran balik (\textit{backward}) diperlihatkan pada Diagram Alir 2 (Gambar~\ref{fig:flow_6_steps}).
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.65cm and 0.65cm]
+    % Baris atas: Step 1 -> Step 2 -> Step 3 -> Step 4
+    \node[block] (s1) {\textbf{Step 1: Input \& Padding}\\$I \in \mathbb{R}^{H \times W \times 3}$\\$\downarrow$ Zero-pad $p=\lfloor k/2 \rfloor$\\$\tilde{I} \in \mathbb{R}^{(H+2p)\times(W+2p)\times 3}$};
+    \node[cnnblock, right=0.7cm of s1] (s2) {\textbf{Step 2: Konvolusi CNN}\\$C$ filter $F^{(c)} \in \mathbb{R}^{k \times k \times 3}$\\$U^{(c)} = \tilde{I} * F^{(c)} + b_{\text{conv}}^{(c)}$\\$A = \text{ReLU}(U) \in \mathbb{R}^{H \times W \times C}$};
+    \node[block, right=0.7cm of s2] (s3) {\textbf{Step 3: Spatial Reshape}\\Ubah grid 2D ke baris piksel:\\$A \in \mathbb{R}^{H \times W \times C}$\\$\downarrow$\\$X_{\text{CNN}} \in \mathbb{R}^{(H\cdot W) \times C}$};
+    \node[dnnblock, right=0.7cm of s3] (s4) {\textbf{Step 4: DNN Berdistribusi}\\$W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$\\$H^{(\ell)} = X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_P \mathbf{b}^{(\ell)}$\\$\hat{\mathbf{p}} = \sigma(H^{(L)}) \in (0,1)^{P \times 1}$};
+
+    \draw[arr] (s1) -- node[above, font=\scriptsize] {patch $k{\times}k$} (s2);
+    \draw[arr] (s2) -- node[above, font=\scriptsize] {$(H,W,C)$} (s3);
+    \draw[arr] (s3) -- node[above, font=\scriptsize] {$n_0 = C$} (s4);
+
+    % Baris bawah: Step 5 (Backprop) & Step 6 (MC Inference)
+    \node[outblock, below=1.15cm of s4] (s5) {\textbf{Step 5: Loss \& Backprop Analitik}\\$\mathcal{L}(\hat{\mathbf{p}}, \mathbf{y}) \implies \nabla M^{(\ell)}, \nabla \Sigma^{(\ell)}, \nabla \mathbf{b}^{(\ell)}$\\Update $M^{(\ell)}, \Sigma^{(\ell)}, \mathbf{b}^{(\ell)}$};
+    \node[outblock, left=1.0cm of s5] (s5b) {\textbf{Mode B (\textit{End-to-End})}\\$\frac{\partial \mathcal{L}}{\partial X_{\text{CNN}}} = \frac{\partial \mathcal{L}}{\partial H^{(1)}} (W^{(1)})^T$\\$\xrightarrow{\text{reshape}} \frac{\partial \mathcal{L}}{\partial A} \to \frac{\partial \mathcal{L}}{\partial F^{(c)}}$};
+    \node[grayblock, left=1.0cm of s5b] (s5a) {\textbf{Mode A (\textit{Frozen CNN})}\\Gradien berhenti di DNN\\($F^{(c)}$ tidak diubah)};
+    \node[dnnblock, right=0.7cm of s4] (s6) {\textbf{Step 6: MC $S=1000$}\\Ulangi Step 4 utk $S$ sampel $Z$\\$\downarrow$ Reshape $(P,1) \to (H,W)$\\Heatmap $\bar{\hat{p}}$, Mask, $s_{\hat{p}}, P_q$};
+
+    \draw[arr] (s4) -- node[above, font=\scriptsize] {inferensi} (s6);
+    \draw[bparr] (s4.south) -- node[right, font=\scriptsize, text=dgpred] {training $\mathcal{L}$} (s5.north);
+    \draw[bparr] (s5.west) -- node[above, font=\scriptsize, text=dgpred] {jika CNN dilatih} (s5b.east);
+    \draw[bparr] (s5b.north) -| node[pos=0.25, above, font=\scriptsize, text=dgpred] {update $F^{(c)}$} (s2.south);
+    \draw[bparr, color=dgpgray] (s5b.west) -- node[above, font=\scriptsize, text=dgpgray] {atau beku} (s5a.east);
+\end{tikzpicture}%
+}
+\caption{Diagram Alir 2: Alur kerja 6 langkah integrasi CNN sebagai input model DNN bobot berdistribusi. Garis utuh biru menunjukkan alur \textit{forward}/inferensi; garis putus-putus merah menunjukkan alur \textit{backpropagation}.}
+\label{fig:flow_6_steps}
+\end{figure}
+
+\subsection{Step 1: Persiapan Tensor Citra Input dan Zero-Padding}
+\label{subsec:step1}
+Diberikan citra RGB ternormalisasi $I \in \mathbb{R}^{H \times W \times 3}$. Agar setiap piksel tepi tetap memiliki tetangga $k \times k$ (dengan $k$ ganjil, mis. $k=3$) dan ukuran spasial keluaran tetap $H \times W$, dilakukan \textit{zero-padding} sebesar $p = \frac{k-1}{2}$ di sekeliling citra sehingga terbentuk tensor $\tilde{I} \in \mathbb{R}^{(H+2p) \times (W+2p) \times 3}$:
+\begin{equation}
+    \tilde{I}_{i+p,\, j+p,\, d} = \begin{cases}
+        I_{i, j, d}, & 1 \le i \le H \text{ dan } 1 \le j \le W, \\
+        0, & \text{di luar batas citra (area \textit{padding})},
+    \end{cases}
+    \qquad d \in \{1, 2, 3\} \text{ (R, G, B)}.
+\end{equation}
+\textit{Catatan ukuran citra:} Karena filter konvolusi hanya bergantung pada $(k, 3, C)$ dan bukan pada $(H, W)$, ukuran citra latih dan uji \textbf{tidak wajib sama} sepanjang pemrosesan fitur dilakukan per citra.
+
+\subsection{Step 2: Ekstraksi Peta Fitur Menggunakan Konvolusi 2D}
+\label{subsec:step2}
+Disiapkan $C$ buah filter konvolusi $F^{(1)}, \dots, F^{(C)}$, di mana tiap filter berbentuk balok bobot $F^{(c)} \in \mathbb{R}^{k \times k \times 3}$ disertai skalar bias $b_{\text{conv}}^{(c)} \in \mathbb{R}$. Pada posisi piksel $(i, j)$ dengan $i \in \{1,\dots,H\}$ dan $j \in \{1,\dots,W\}$, nilai pra-aktivasi $U_{i,j,c}$ dan peta fitur $A_{i,j,c}$ (dengan aktivasi ReLU) adalah:
+\begin{mathbox}
+\begin{align}
+    U_{i, j, c} &= \sum_{d=1}^{3} \sum_{u=1}^{k} \sum_{v=1}^{k} \tilde{I}_{i+u-1,\, j+v-1,\, d} \cdot F^{(c)}_{u, v, d} + b_{\text{conv}}^{(c)}, \label{eq:conv2d} \\
+    A_{i, j, c} &= \text{ReLU}\!\left(U_{i, j, c}\right) = \max\!\left(0,\; U_{i, j, c}\right), \qquad c = 1, \dots, C. \label{eq:conv_relu}
+\end{align}
+\end{mathbox}
+\noindent Keluaran dari $T$ lapis konvolusi (atau gabungan \textit{multi-scale feature map} yang di-\textit{upsample} kembali ke resolusi $(H, W)$ jika memakai \textit{pooling}) berupa tensor peta fitur $A \in \mathbb{R}^{H \times W \times C}$. Di sini, $A_{i, j, :} \in \mathbb{R}^{C}$ adalah vektor $C$ fitur kontekstual untuk piksel $(i, j)$.
+
+\paragraph{Hubungan dengan Perkalian Matriks (\texttt{im2col}):} Persamaan~\eqref{eq:conv2d} secara aljabar ekuivalen dengan menyusun setiap jendela lokal $k \times k \times 3$ menjadi vektor baris sepanjang $3k^2$ (membentuk matriks $I_{\text{patch}} \in \mathbb{R}^{P \times 3k^2}$) lalu mengalikannya dengan matriks filter $F_{\text{mat}} \in \mathbb{R}^{3k^2 \times C}$: $U_{\text{flat}} = I_{\text{patch}} F_{\text{mat}} + \mathbf{1}_P \mathbf{b}_{\text{conv}}$.
+
+\subsection{Step 3: Spatial Reshape sebagai Jembatan Input Model DNN Anda}
+\label{subsec:step3}
+Agar peta fitur 3D $A \in \mathbb{R}^{H \times W \times C}$ dapat masuk ke DNN bobot berdistribusi Anda (yang bekerja pada matriks data 2D $\mathbb{R}^{P \times n_0}$), kita memetakan indeks 2D $(i, j)$ ke indeks baris tunggal $r = (i - 1) W + j \in \{1, 2, \dots, P\}$ dengan $P = H \cdot W$:
+\begin{equation}
+    X_{\text{CNN}} = \text{Reshape}_{P \times C}(A) =
+    \begin{bmatrix}
+        A_{1, 1, 1} & A_{1, 1, 2} & \cdots & A_{1, 1, C} \\
+        A_{1, 2, 1} & A_{1, 2, 2} & \cdots & A_{1, 2, C} \\
+        \vdots & \vdots & \ddots & \vdots \\
+        A_{H, W, 1} & A_{H, W, 2} & \cdots & A_{H, W, C}
+    \end{bmatrix} \in \mathbb{R}^{P \times C}.
+    \label{eq:spatial_reshape}
+\end{equation}
+Hal yang sama dilakukan pada \textit{ground truth mask} $Y_{\text{2D}} \in \{0,1\}^{H \times W} \mapsto \mathbf{y} \in \{0,1\}^{P \times 1}$. Dengan demikian, dimensi input DNN Anda hanya berubah dari $n_0 = 3$ menjadi $n_0 = C$.
+
+\subsection{Step 4: Forward Pass pada Model DNN Bobot Berdistribusi}
+\label{subsec:step4}
+Begitu $X^{(0)} = X_{\text{CNN}} \in \mathbb{R}^{P \times C}$ terbentuk, seluruh formulasi \textbf{Bimbingan \#10--\#12} berlaku tanpa perubahan. Untuk $L$ lapis jaringan dengan $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$ ($Z^{(\ell)}_{j,k} \sim \mathcal{N}(0,1)$):
+\begin{mathbox}
+\begin{align}
+    H^{(\ell)} &= X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_P \mathbf{b}^{(\ell)}, \qquad X^{(\ell)} = \text{ReLU}(H^{(\ell)}), \qquad \ell = 1, \dots, L-1, \\
+    H^{(L)} &= X^{(L-1)} W^{(L)} + \mathbf{1}_P \mathbf{b}^{(L)}, \qquad \hat{\mathbf{p}} = \sigma\!\left(H^{(L)}\right) = \frac{1}{1 + e^{-H^{(L)}}} \in (0, 1)^{P \times 1}.
+\end{align}
+\end{mathbox}
+
+\subsection{Step 5: Backward Propagation (Dua Mode Integrasi)}
+\label{subsec:step5}
+Dengan fungsi kerugian (misalnya MSE: $\mathcal{L} = \frac{1}{2P} \sum_{r=1}^{P} (\hat{p}_r - y_r)^2$ atau \textit{Weighted} MSE/BCE), turunan berantai pada DNN tetap identik:
+\begin{align}
+    \frac{\partial \mathcal{L}}{\partial H^{(L)}} &= \frac{1}{P}(\hat{\mathbf{p}} - \mathbf{y}) \odot \hat{\mathbf{p}} \odot (\mathbf{1} - \hat{\mathbf{p}}) \quad \text{(khusus MSE + Sigmoid)}, \\
+    \frac{\partial \mathcal{L}}{\partial M^{(\ell)}} &= \left(X^{(\ell-1)}\right)^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}}, \qquad
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}} = \frac{\partial \mathcal{L}}{\partial M^{(\ell)}} \odot Z^{(\ell)}, \qquad
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}} = \mathbf{1}_P^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}}.
+\end{align}
+Terdapat dua pilihan perlakuan terhadap bagian CNN:
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Mode A (\textit{Frozen CNN Feature Extractor}):} Bobot CNN $F^{(c)}$ dibekukan (mis. bobot \textit{pretrained} atau filter tetap). Gradien cukup berhenti di $M^{(1)}, \Sigma^{(1)}, \mathbf{b}^{(1)}$ --- implementasi \textit{manual backprop} DNN Anda $100\%$ sama persis dengan kode yang sudah ada.
+    \item \textbf{Mode B (\textit{End-to-End Training}):} Filter CNN ikut dilatih bersama DNN dengan meneruskan gradien melewati jembatan \textit{reshape} ke peta fitur $A$ lalu ke filter $F^{(c)}$:
+    \begin{align}
+        \frac{\partial \mathcal{L}}{\partial X_{\text{CNN}}} &= \frac{\partial \mathcal{L}}{\partial H^{(1)}} \left(W^{(1)}\right)^T \in \mathbb{R}^{P \times C}
+        \;\xrightarrow{\text{Reshape}_{H \times W \times C}}\; \frac{\partial \mathcal{L}}{\partial A}, \\
+        \frac{\partial \mathcal{L}}{\partial U_{i,j,c}} &= \frac{\partial \mathcal{L}}{\partial A_{i,j,c}} \cdot \mathbb{I}\!\left(U_{i,j,c} > 0\right), \qquad
+        \frac{\partial \mathcal{L}}{\partial F^{(c)}_{u,v,d}} = \sum_{i=1}^{H} \sum_{j=1}^{W} \tilde{I}_{i+u-1,\, j+v-1,\, d} \cdot \frac{\partial \mathcal{L}}{\partial U_{i,j,c}}. \label{eq:grad_filter}
+    \end{align}
+\end{itemize}
+
+\subsection{Step 6: Inferensi Monte Carlo \texorpdfstring{($S = 1000$)}{(S=1000)} dan Reshape ke Peta Segmentasi}
+\label{subsec:step6}
+Untuk memprediksi sebuah citra uji, Step 1--3 cukup dijalankan \textbf{satu kali} (jika Mode A/B memakai filter deterministik) untuk mendapatkan $X_{\text{CNN}} \in \mathbb{R}^{P \times C}$. Selanjutnya Step 4 diulang sebanyak $S = 1000$ kali dengan membangkitkan $Z^{(\ell, s)} \sim \mathcal{N}(0, 1)$, menghasilkan $\{\hat{\mathbf{p}}^{(1)}, \dots, \hat{\mathbf{p}}^{(S)}\}$. Rata-rata probabilitas $\bar{\hat{\mathbf{p}}}$, simpangan baku $s_{\hat{\mathbf{p}}}$, persentil $P_q$, serta \textit{mask} akhir ($\bar{\hat{p}}_r \ge 0{,}5$) di-\textit{reshape} kembali ke grid $(H \times W)$ sebagai \textit{heatmap} sebelum \textit{threshold}, \textit{mask} prediksi, dan peta ketidakpastian.
+
+% =========================================================================
+% BAGIAN 3: CONTOH ALJABAR LENGKAP DENGAN ANGKA KONKRET
+% =========================================================================
+\clearpage
+\section{Contoh Aljabar Lengkap dengan Angka Konkret}
+\label{sec:contoh_aljabar}
+
+\noindent Untuk memperjelas seluruh persamaan pada Bagian~\ref{sec:step_by_step}, kita gunakan citra RGB mini berukuran $3 \times 3 \times 3$ ($H=3, W=3, P=9$ piksel) yang dirancang khusus agar memiliki \textbf{dua piksel berbeda kelas dengan nilai RGB identik}:
+\begin{itemize}\setlength{\itemsep}{1pt}
+    \item Piksel $p_1 = (1,1)$ adalah \textbf{Background ($y=0$)}, tetapi memiliki warna kemerahan $(0{,}8,\; 0{,}4,\; 0{,}3)$ (mensimulasikan area mukosa sehat yang warnanya meniru polip).
+    \item Piksel $p_5 = (2,2)$ adalah \textbf{Object / Polip ($y=1$)} dengan warna \textbf{identik persis} $(0{,}8,\; 0{,}4,\; 0{,}3)$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    cellbox/.style={draw=black!50, minimum width=0.82cm, minimum height=0.46cm, font=\scriptsize, anchor=center},
+    p1hl/.style={fill=red!14, draw=dgpred, dashed, very thick},
+    p5hl/.style={fill=green!20, draw=dgpgreen, very thick},
+    bgcell/.style={fill=gray!10},
+    objcell/.style={fill=green!8}
+]
+    % 1. Tiga lembar kanal RGB disusun vertikal (mG di tengah agar simetris terhadap panah Conv2D)
+    \matrix (mG) [matrix of nodes, ampersand replacement=\&, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}4$ \& |[bgcell]| $0{,}2$ \& |[bgcell]| $0{,}2$ \\
+        |[bgcell]| $0{,}2$ \& |[p5hl]| $0{,}4$ \& |[objcell]| $0{,}5$ \\
+        |[bgcell]| $0{,}2$ \& |[objcell]| $0{,}4$ \& |[objcell]| $0{,}5$ \\
+    };
+    \node[above=0.04cm of mG, font=\scriptsize\bfseries, text=dgpgreen] (lblG) {Kanal G ($3{\times}3$)};
+
+    \matrix (mR) [matrix of nodes, ampersand replacement=\&, above=0.42cm of mG, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}8$ \& |[bgcell]| $0{,}2$ \& |[bgcell]| $0{,}2$ \\
+        |[bgcell]| $0{,}2$ \& |[p5hl]| $0{,}8$ \& |[objcell]| $0{,}9$ \\
+        |[bgcell]| $0{,}2$ \& |[objcell]| $0{,}8$ \& |[objcell]| $0{,}9$ \\
+    };
+    \node[above=0.04cm of mR, font=\scriptsize\bfseries, text=dgpred] (lblR) {Kanal R ($3{\times}3$)};
+
+    \matrix (mB) [matrix of nodes, ampersand replacement=\&, below=0.42cm of mG, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}3$ \& |[bgcell]| $0{,}2$ \& |[bgcell]| $0{,}2$ \\
+        |[bgcell]| $0{,}2$ \& |[p5hl]| $0{,}3$ \& |[objcell]| $0{,}3$ \\
+        |[bgcell]| $0{,}2$ \& |[objcell]| $0{,}3$ \& |[objcell]| $0{,}3$ \\
+    };
+    \node[above=0.04cm of mB, font=\scriptsize\bfseries, text=dgpblue] (lblB) {Kanal B ($3{\times}3$)};
+
+    \begin{pgfonlayer}{background}
+        \node[draw=dgpblue!70, dashed, thick, rounded corners=4pt, fill=blue!2, fit=(lblR)(mR)(mG)(mB), inner sep=6pt] (rgbbox) {};
+    \end{pgfonlayer}
+    \node[above=0.10cm of rgbbox, font=\small\bfseries] {Citra RGB $I \in \mathbb{R}^{3\times 3\times 3}$ (3 Kanal)};
+
+    % 2. Conv2D arrow
+    \node[cnnblock, right=0.65cm of rgbbox] (conv) {Conv2D $3{\times}3$\\+ ReLU\\($C=2$ filter)};
+    \draw[arr] (rgbbox.east) -- (conv.west);
+
+    % 3. Feature Map A1 & A2
+    \matrix (mA1) [matrix of nodes, ampersand replacement=\&, right=0.70cm of conv, yshift=1.18cm, nodes={draw=black!50, minimum width=0.90cm, minimum height=0.54cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}28$ \& |[bgcell]| $0{,}43$ \& |[bgcell]| $0{,}29$ \\
+        |[bgcell]| $0{,}42$ \& |[p5hl]| $0{,}70$ \& |[objcell]| $0{,}54$ \\
+        |[bgcell]| $0{,}28$ \& |[objcell]| $0{,}54$ \& |[objcell]| $0{,}50$ \\
+    };
+    \node[above=0.06cm of mA1, font=\scriptsize\bfseries] {Feature Map $A^{(1)}$};
+
+    \matrix (mA2) [matrix of nodes, ampersand replacement=\&, right=0.70cm of conv, yshift=-1.18cm, nodes={draw=black!50, minimum width=0.90cm, minimum height=0.54cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[p1hl]| $0{,}52$ \& |[bgcell]| $0{,}00$ \& |[bgcell]| $0{,}00$ \\
+        |[bgcell]| $0{,}00$ \& |[p5hl]| $0{,}22$ \& |[objcell]| $0{,}43$ \\
+        |[bgcell]| $0{,}00$ \& |[objcell]| $0{,}34$ \& |[objcell]| $0{,}47$ \\
+    };
+    \node[above=0.06cm of mA2, font=\scriptsize\bfseries] {Feature Map $A^{(2)}$};
+
+    \draw[arr] (conv.east) -- (mA1.west);
+    \draw[arr] (conv.east) -- (mA2.west);
+
+    % 4. Matriks X_CNN (9x2) dengan label baris p1..p9
+    \matrix (mX) [matrix of nodes, ampersand replacement=\&, right=4.15cm of conv, nodes={draw=black!45, minimum width=0.82cm, minimum height=0.38cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpred, font=\scriptsize\bfseries]| $p_1$ \& |[p1hl]| $0{,}28$ \& |[p1hl]| $0{,}52$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_2$ \& $0{,}43$ \& $0{,}00$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_3$ \& $0{,}29$ \& $0{,}00$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_4$ \& $0{,}42$ \& $0{,}00$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgreen, font=\scriptsize\bfseries]| $p_5$ \& |[p5hl]| $0{,}70$ \& |[p5hl]| $0{,}22$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_6$ \& $0{,}54$ \& $0{,}43$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_7$ \& $0{,}28$ \& $0{,}00$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_8$ \& $0{,}54$ \& $0{,}34$ \\
+        |[draw=none, fill=none, minimum width=0.45cm, text=dgpgray]| $p_9$ \& $0{,}50$ \& $0{,}47$ \\
+    };
+    \node[above=0.08cm of mX, font=\small\bfseries] {$X_{\text{CNN}} \in \mathbb{R}^{9 \times 2}$};
+    \node[below=0.10cm of mX, font=\scriptsize, align=center] {$p_1=[0{,}28;\;0{,}52] \neq$\\$p_5=[0{,}70;\;0{,}22]$!};
+
+    \draw[arr] (mA1.east) -- node[above, font=\scriptsize] {reshape} (mX.west);
+    \draw[arr] (mA2.east) -- (mX.west);
+
+    % 5. DNN -> Output Heatmap 3x3
+    \node[dnnblock, right=0.60cm of mX] (dnn) {DNN ($2{\to}2{\to}1$)\\Bobot Gaussian\\($S=1000$)};
+    \matrix (mOut) [matrix of nodes, ampersand replacement=\&, right=0.60cm of dnn, nodes={draw=black!50, minimum width=0.92cm, minimum height=0.54cm, font=\scriptsize}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[fill=blue!12, draw=dgpred, dashed, very thick]| $0{,}443$ \& |[fill=blue!12]| $0{,}469$ \& |[fill=blue!12]| $0{,}449$ \\
+        |[fill=blue!12]| $0{,}468$ \& |[fill=green!24, draw=dgpgreen, very thick]| $0{,}529$ \& |[fill=green!24]| $0{,}514$ \\
+        |[fill=blue!12]| $0{,}447$ \& |[fill=green!24]| $0{,}514$ \& |[fill=green!24]| $0{,}502$ \\
+    };
+    \node[above=0.08cm of mOut, font=\scriptsize\bfseries] {Heatmap $\bar{\hat{p}}$ ($3{\times}3$)};
+    \node[below=0.10cm of mOut, font=\scriptsize, align=center] {Mask ($\ge 0{,}5$): $100\%$\\cocok dgn $Y_{\text{2D}}$};
+
+    \draw[arr] (mX.east) -- (dnn.west);
+    \draw[arr] (dnn.east) -- (mOut.west);
+\end{tikzpicture}%
+}
+
+\vspace{0.25cm}
+\fcolorbox{black!25}{gray!3}{%
+\parbox{0.96\textwidth}{\footnotesize
+\textbf{Keterangan Warna \& Bingkai Label Ground Truth:} \quad
+\tikz[baseline=-0.3ex]{\draw[draw=dgpred, fill=red!14, dashed, very thick] (0,0) rectangle (0.30,0.24);}~$p_1\,(1,1)$ Background ($y=0$), RGB $=(0{,}8;\; 0{,}4;\; 0{,}3)$ \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=dgpgreen, fill=green!20, very thick] (0,0) rectangle (0.30,0.24);}~$p_5\,(2,2)$ Objek ($y=1$), RGB $=(0{,}8;\; 0{,}4;\; 0{,}3)$ (\textit{RGB identik dengan $p_1$}) \\
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=gray!10] (0,0) rectangle (0.30,0.24);}~Piksel Background lain ($y=0$) \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=green!8] (0,0) rectangle (0.30,0.24);}~Piksel Objek lain ($y=1$) \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=blue!12] (0,0) rectangle (0.30,0.24);}~Prediksi BG ($\bar{\hat{p}} < 0{,}5$) \quad\textbar\quad
+\tikz[baseline=-0.3ex]{\draw[draw=black!50, fill=green!24] (0,0) rectangle (0.30,0.24);}~Prediksi Objek ($\bar{\hat{p}} \ge 0{,}5$)
+}}
+\caption{Diagram Alir 3: Ilustrasi aljabar konkret dari tumpukan $3$ kanal citra RGB ($3\times 3\times 3$) hingga \textit{heatmap} prediksi $3\times 3$. Meski nilai (R, G, B) piksel $p_1$ dan $p_5$ sama persis, fitur keluaran CNN memisahkan baris $p_1$ dan $p_5$ pada $X_{\text{CNN}}$.}
+\label{fig:flow_concrete}
+\end{figure}
+
+\subsection{Data Citra, Mask Target, dan Filter CNN}
+Data tiap kanal $I_{:,:,R}, I_{:,:,G}, I_{:,:,B}$ dan \textit{ground truth mask} $Y_{\text{2D}}$ adalah:
+\begin{equation}
+I_{:,:,R} = \begin{bmatrix}
+    \mathbf{0{,}8} & 0{,}2 & 0{,}2 \\
+    0{,}2 & \mathbf{0{,}8} & 0{,}9 \\
+    0{,}2 & 0{,}8 & 0{,}9
+\end{bmatrix},\;
+I_{:,:,G} = \begin{bmatrix}
+    \mathbf{0{,}4} & 0{,}2 & 0{,}2 \\
+    0{,}2 & \mathbf{0{,}4} & 0{,}5 \\
+    0{,}2 & 0{,}4 & 0{,}5
+\end{bmatrix},\;
+I_{:,:,B} = \begin{bmatrix}
+    \mathbf{0{,}3} & 0{,}2 & 0{,}2 \\
+    0{,}2 & \mathbf{0{,}3} & 0{,}3 \\
+    0{,}2 & 0{,}3 & 0{,}3
+\end{bmatrix},\;
+Y_{\text{2D}} = \begin{bmatrix}
+    0 & 0 & 0 \\
+    0 & 1 & 1 \\
+    0 & 1 & 1
+\end{bmatrix}.
+\end{equation}
+Kita gunakan $C = 2$ filter berukuran $3 \times 3 \times 3$ ($p = 1$, $b_{\text{conv}}^{(1)} = b_{\text{conv}}^{(2)} = 0$):
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Filter 1 ($F^{(1)}$ --- Detektor Konteks Warna Kemerahan Area Sekitar):} setiap elemen $3\times 3$ bernilai $+0{,}2$ pada kanal R, $-0{,}1$ pada kanal G, dan $0{,}0$ pada kanal B.
+    \item \textbf{Filter 2 ($F^{(2)}$ --- Detektor Kontras Pusat--Sekeliling / Titik Terisolasi):} pada kanal R, posisi pusat $(2,2)$ bernilai $+0{,}8$ dan ke-$8$ tetangganya bernilai $-0{,}1$; kanal G dan B bernilai $0$:
+    \[
+    F^{(1)}_{:,:,R} = \begin{bmatrix} 0{,}2 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 & 0{,}2 \end{bmatrix},\;
+    F^{(1)}_{:,:,G} = \begin{bmatrix} -0{,}1 & -0{,}1 & -0{,}1 \\ -0{,}1 & -0{,}1 & -0{,}1 \\ -0{,}1 & -0{,}1 & -0{,}1 \end{bmatrix},\;
+    F^{(2)}_{:,:,R} = \begin{bmatrix} -0{,}1 & -0{,}1 & -0{,}1 \\ -0{,}1 & \mathbf{0{,}8} & -0{,}1 \\ -0{,}1 & -0{,}1 & -0{,}1 \end{bmatrix}.
+    \]
+\end{itemize}
+
+\subsection{Perhitungan Manual Konvolusi 2D pada \texorpdfstring{$p_1 = (1,1)$}{p1=(1,1)} dan \texorpdfstring{$p_5 = (2,2)$}{p5=(2,2)}}
+Dengan \textit{zero-padding} $p=1$, \textit{patch} $3\times 3$ di sekeliling $p_1 = (1,1)$ memiliki baris atas dan kolom kiri bernilai $0$, sedangkan di sekeliling $p_5 = (2,2)$ seluruh $3\times 3$ tetangga berada di dalam citra (masing-masing pada kanal R, G, dan B):
+{\footnotesize\setlength{\arraycolsep}{3pt}
+\begin{align*}
+\text{Patch}_{1,1}^{(R)} &= \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0{,}8 & 0{,}2 \\ 0 & 0{,}2 & 0{,}8 \end{bmatrix}, &
+\text{Patch}_{1,1}^{(G)} &= \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0{,}4 & 0{,}2 \\ 0 & 0{,}2 & 0{,}4 \end{bmatrix}, &
+\text{Patch}_{1,1}^{(B)} &= \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0{,}3 & 0{,}2 \\ 0 & 0{,}2 & 0{,}3 \end{bmatrix}, \\[0.3em]
+\text{Patch}_{2,2}^{(R)} &= \begin{bmatrix} 0{,}8 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}8 & 0{,}9 \\ 0{,}2 & 0{,}8 & 0{,}9 \end{bmatrix}, &
+\text{Patch}_{2,2}^{(G)} &= \begin{bmatrix} 0{,}4 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}4 & 0{,}5 \\ 0{,}2 & 0{,}4 & 0{,}5 \end{bmatrix}, &
+\text{Patch}_{2,2}^{(B)} &= \begin{bmatrix} 0{,}3 & 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}3 & 0{,}3 \\ 0{,}2 & 0{,}3 & 0{,}3 \end{bmatrix}.
+\end{align*}
+}
+\noindent\textit{Catatan kanal Blue (B):} Pada contoh ini bobot filter kanal B sengaja dipilih bernilai nol ($F^{(1)}_{:,:,B} = F^{(2)}_{:,:,B} = \mathbf{0}$), sehingga kontribusi perkalian elemen $\text{Patch}^{(B)}$ bernilai $0$ (ditulis eksplisit sebagai $+ 0$ di bawah). Apabila filter CNN dilatih sehingga $F^{(c)}_{:,:,B} \neq \mathbf{0}$, kanal B tetap ikut dikalikan dan dijumlahkan secara penuh sesuai Persamaan~\eqref{eq:conv2d}. Maka hasil konvolusi pada posisi $(1,1)$ dan $(2,2)$ adalah:
+{\small
+\begin{align*}
+    U_{1,1,1} &= 0{,}2(0{,}8+0{,}2+0{,}2+0{,}8) - 0{,}1(0{,}4+0{,}2+0{,}2+0{,}4) + 0 = 0{,}40 - 0{,}12 + 0 = \mathbf{0{,}28}, \\
+    U_{1,1,2} &= 0{,}8(0{,}8) - 0{,}1(0{,}2+0{,}2+0{,}8) + 0 + 0 = 0{,}64 - 0{,}12 + 0 = \mathbf{0{,}52}, \\[0.3em]
+    U_{2,2,1} &= 0{,}2(0{,}8{+}0{,}2{+}0{,}2{+}0{,}2{+}0{,}8{+}0{,}9{+}0{,}2{+}0{,}8{+}0{,}9) - 0{,}1(0{,}4{+}0{,}2{+}0{,}2{+}0{,}2{+}0{,}4{+}0{,}5{+}0{,}2{+}0{,}4{+}0{,}5) + 0 \\
+              &= 0{,}2(5{,}0) - 0{,}1(3{,}0) + 0 = 1{,}00 - 0{,}30 + 0 = \mathbf{0{,}70}, \\
+    U_{2,2,2} &= 0{,}8(0{,}8) - 0{,}1(0{,}8{+}0{,}2{+}0{,}2{+}0{,}2{+}0{,}9{+}0{,}2{+}0{,}8{+}0{,}9) + 0 + 0 = 0{,}64 - 0{,}42 + 0 = \mathbf{0{,}22}.
+\end{align*}
+}
+Melakukan perhitungan identik untuk ke-$9$ posisi lalu menerapkan ReLU ($A_{i,j,c} = \max(0, U_{i,j,c})$) dan \textit{reshape} menghasilkan:
+{\small
+\begin{align}
+U^{(1)} &= \begin{bmatrix} 0{,}28 & 0{,}43 & 0{,}29 \\ 0{,}42 & 0{,}70 & 0{,}54 \\ 0{,}28 & 0{,}54 & 0{,}50 \end{bmatrix}, &
+U^{(2)} &= \begin{bmatrix} 0{,}52 & -0{,}13 & -0{,}03 \\ -0{,}12 & 0{,}22 & 0{,}43 \\ -0{,}02 & 0{,}34 & 0{,}47 \end{bmatrix}, \\
+A^{(1)} &= U^{(1)}, &
+A^{(2)} &= \text{ReLU}(U^{(2)}) = \begin{bmatrix} 0{,}52 & 0{,}00 & 0{,}00 \\ 0{,}00 & 0{,}22 & 0{,}43 \\ 0{,}00 & 0{,}34 & 0{,}47 \end{bmatrix},
+\end{align}
+}
+dan setelah \textit{spatial reshape} sesuai Persamaan~\eqref{eq:spatial_reshape} diperoleh matriks input untuk DNN:
+\begin{equation}
+X_{\text{CNN}} = \begin{bmatrix}
+    \mathbf{0{,}28} & \mathbf{0{,}52} \\
+    0{,}43 & 0{,}00 \\
+    0{,}29 & 0{,}00 \\
+    0{,}42 & 0{,}00 \\
+    \mathbf{0{,}70} & \mathbf{0{,}22} \\
+    0{,}54 & 0{,}43 \\
+    0{,}28 & 0{,}00 \\
+    0{,}54 & 0{,}34 \\
+    0{,}50 & 0{,}47
+\end{bmatrix} \in \mathbb{R}^{9 \times 2}, \qquad
+\mathbf{y} = \begin{bmatrix} \mathbf{0} \\ 0 \\ 0 \\ 0 \\ \mathbf{1} \\ 1 \\ 0 \\ 1 \\ 1 \end{bmatrix} \in \{0,1\}^{9 \times 1}.
+\end{equation}
+Terlihat bahwa \textbf{baris $p_1$ ($[0{,}28;\; 0{,}52]$)} dan \textbf{baris $p_5$ ($[0{,}70;\; 0{,}22]$)} kini terpisah sangat jelas.
+
+\subsection{Satu Iterasi Pelatihan DNN Bobot Berdistribusi \texorpdfstring{($2 \to 2 \to 1$)}{(2->2->1)}}
+Kita gunakan arsitektur mini $n_0=2 \to n_1=2 \to n_2=1$ (ReLU pada \textit{hidden layer} + Sigmoid pada \textit{output layer}) dengan $\eta = 0{,}5$ dan parameter awal:
+\begin{align*}
+    M^{(1)} &= \begin{bmatrix} 0{,}5 & -0{,}4 \\ 0{,}3 & 0{,}8 \end{bmatrix}, &
+    \Sigma^{(1)} &= \begin{bmatrix} 0{,}10 & 0{,}10 \\ 0{,}10 & 0{,}10 \end{bmatrix}, &
+    Z^{(1)} &= \begin{bmatrix} 0{,}5 & -1{,}0 \\ 1{,}0 & 0{,}5 \end{bmatrix}, &
+    \mathbf{b}^{(1)} &= \begin{bmatrix} 0{,}10 & -0{,}10 \end{bmatrix}, \\
+    M^{(2)} &= \begin{bmatrix} 1{,}2 \\ -1{,}0 \end{bmatrix}, &
+    \Sigma^{(2)} &= \begin{bmatrix} 0{,}15 \\ 0{,}15 \end{bmatrix}, &
+    Z^{(2)} &= \begin{bmatrix} 0{,}4 \\ -0{,}8 \end{bmatrix}, &
+    \mathbf{b}^{(2)} &= \begin{bmatrix} -0{,}50 \end{bmatrix}.
+\end{align*}
+
+\paragraph{1. Reparameterization Trick \& Forward Pass:}
+\begin{equation}
+    W^{(1)} = M^{(1)} + \Sigma^{(1)} \odot Z^{(1)} = \begin{bmatrix} 0{,}55 & -0{,}50 \\ 0{,}40 & 0{,}85 \end{bmatrix}, \qquad
+    W^{(2)} = M^{(2)} + \Sigma^{(2)} \odot Z^{(2)} = \begin{bmatrix} 1{,}26 \\ -1{,}12 \end{bmatrix}.
+\end{equation}
+Menghitung $H^{(1)} = X_{\text{CNN}} W^{(1)} + \mathbf{1}_9 \mathbf{b}^{(1)}$, $X^{(1)} = \text{ReLU}(H^{(1)})$, $H^{(2)} = X^{(1)} W^{(2)} + \mathbf{1}_9 \mathbf{b}^{(2)}$, dan $\hat{\mathbf{p}} = \sigma(H^{(2)})$ untuk ke-$9$ piksel menghasilkan nilai pada Tabel~\ref{tab:forward_backward_9px}, dengan \textit{MSE loss}:
+\begin{equation}
+    \mathcal{L} = \frac{1}{2(9)} \sum_{r=1}^{9} (\hat{p}_r - y_r)^2 = \mathbf{0{,}106169}.
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Hasil lengkap \textit{forward pass} dan gradien lokal \textit{backward pass} untuk seluruh $9$ piksel ($N=9$).}
+\label{tab:forward_backward_9px}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ccccccccccc@{}}
+\toprule
+Piksel & $(i,j)$ & $y_r$ & $X_{\text{CNN}}$ & $H^{(1)}$ & $X^{(1)}$ & $H^{(2)}$ & $\hat{p}_r$ & $\frac{\partial \mathcal{L}}{\partial H^{(2)}_r}$ & $\frac{\partial \mathcal{L}}{\partial H^{(1)}_r}$ \\
+\midrule
+$p_1$ & $(1,1)$ & $0$ & $[0{,}28;\;0{,}52]$ & $[0{,}4620;\; 0{,}2020]$ & $[0{,}4620;\; 0{,}2020]$ & $-0{,}1441$ & $0{,}4640$ & $+0{,}012823$ & $[+0{,}016157;\; -0{,}014362]$ \\
+$p_2$ & $(1,2)$ & $0$ & $[0{,}43;\;0{,}00]$ & $[0{,}3365;\;-0{,}3150]$ & $[0{,}3365;\; 0{,}0000]$ & $-0{,}0760$ & $0{,}4810$ & $+0{,}013342$ & $[+0{,}016811;\; 0{,}000000]$ \\
+$p_3$ & $(1,3)$ & $0$ & $[0{,}29;\;0{,}00]$ & $[0{,}2595;\;-0{,}2450]$ & $[0{,}2595;\; 0{,}0000]$ & $-0{,}1730$ & $0{,}4569$ & $+0{,}012596$ & $[+0{,}015871;\; 0{,}000000]$ \\
+$p_4$ & $(2,1)$ & $0$ & $[0{,}42;\;0{,}00]$ & $[0{,}3310;\;-0{,}3100]$ & $[0{,}3310;\; 0{,}0000]$ & $-0{,}0829$ & $0{,}4793$ & $+0{,}013290$ & $[+0{,}016746;\; 0{,}000000]$ \\
+$p_5$ & $(2,2)$ & $1$ & $[0{,}70;\;0{,}22]$ & $[0{,}5730;\;-0{,}2630]$ & $[0{,}5730;\; 0{,}0000]$ & $+0{,}2220$ & $0{,}5553$ & $-0{,}012203$ & $[-0{,}015375;\; 0{,}000000]$ \\
+$p_6$ & $(2,3)$ & $1$ & $[0{,}54;\;0{,}43]$ & $[0{,}5690;\;-0{,}0045]$ & $[0{,}5690;\; 0{,}0000]$ & $+0{,}2169$ & $0{,}5540$ & $-0{,}012244$ & $[-0{,}015427;\; 0{,}000000]$ \\
+$p_7$ & $(3,1)$ & $0$ & $[0{,}28;\;0{,}00]$ & $[0{,}2540;\;-0{,}2400]$ & $[0{,}2540;\; 0{,}0000]$ & $-0{,}1800$ & $0{,}4551$ & $+0{,}012541$ & $[+0{,}015801;\; 0{,}000000]$ \\
+$p_8$ & $(3,2)$ & $1$ & $[0{,}54;\;0{,}34]$ & $[0{,}5330;\;-0{,}0810]$ & $[0{,}5330;\; 0{,}0000]$ & $+0{,}1716$ & $0{,}5428$ & $-0{,}012607$ & $[-0{,}015885;\; 0{,}000000]$ \\
+$p_9$ & $(3,3)$ & $1$ & $[0{,}50;\;0{,}47]$ & $[0{,}5630;\; 0{,}0495]$ & $[0{,}5630;\; 0{,}0495]$ & $+0{,}1539$ & $0{,}5384$ & $-0{,}012746$ & $[-0{,}016060;\; +0{,}014276]$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{2. Gradien \& Pembaruan Parameter DNN ($\eta = 0{,}5$):}
+Dengan gradien $\frac{\partial \mathcal{L}}{\partial H^{(2)}}$ dan $\frac{\partial \mathcal{L}}{\partial H^{(1)}} = \left(\frac{\partial \mathcal{L}}{\partial H^{(2)}} (W^{(2)})^T\right) \odot \mathbb{I}(H^{(1)} > 0)$ pada Tabel~\ref{tab:forward_backward_9px}, diperoleh gradien analitik dan bobot terbarui:
+{\footnotesize\setlength{\arraycolsep}{3.5pt}
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial M^{(2)}} &= (X^{(1)})^T \frac{\partial \mathcal{L}}{\partial H^{(2)}} = \begin{bmatrix} -0{,}006588 \\ +0{,}001959 \end{bmatrix}, &
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(2)}} &= \begin{bmatrix} -0{,}002635 \\ -0{,}001567 \end{bmatrix}, &
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(2)}} &= \begin{bmatrix} +0{,}014792 \end{bmatrix}, \\[0.2em]
+    M^{(2)}_{\text{baru}} &= \begin{bmatrix} 1{,}203294 \\ -1{,}000980 \end{bmatrix}, &
+    \Sigma^{(2)}_{\text{baru}} &= \begin{bmatrix} 0{,}151318 \\ 0{,}150784 \end{bmatrix}, &
+    \mathbf{b}^{(2)}_{\text{baru}} &= \begin{bmatrix} -0{,}507396 \end{bmatrix}, \\[0.4em]
+    \frac{\partial \mathcal{L}}{\partial M^{(1)}} &= X_{\text{CNN}}^T \frac{\partial \mathcal{L}}{\partial H^{(1)}} = \begin{bmatrix} -0{,}007889 & +0{,}003117 \\ -0{,}014564 & -0{,}000759 \end{bmatrix}, &
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(1)}} &= \begin{bmatrix} -0{,}003944 & -0{,}003117 \\ -0{,}014564 & -0{,}000379 \end{bmatrix}, \\[0.2em]
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(1)}} &= \begin{bmatrix} +0{,}018638 & -0{,}000086 \end{bmatrix}, &
+    \mathbf{b}^{(1)}_{\text{baru}} &= \begin{bmatrix} 0{,}090681 & -0{,}099957 \end{bmatrix}, \\[0.2em]
+    M^{(1)}_{\text{baru}} &= \begin{bmatrix} 0{,}503944 & -0{,}401558 \\ 0{,}307282 & 0{,}800379 \end{bmatrix}, &
+    \Sigma^{(1)}_{\text{baru}} &= \begin{bmatrix} 0{,}101972 & 0{,}101558 \\ 0{,}107282 & 0{,}100190 \end{bmatrix}.
+\end{align*}
+}
+
+\paragraph{3. Gradien Balik ke CNN (Mode B \textit{End-to-End}):}
+Jika filter CNN ikut dilatih, $\frac{\partial \mathcal{L}}{\partial X_{\text{CNN}}} = \frac{\partial \mathcal{L}}{\partial H^{(1)}}(W^{(1)})^T$ di-\textit{reshape} ke $(3,3,2)$, dikalikan $\mathbb{I}(U^{(c)}>0)$, lalu dikorelasikan dengan $\tilde{I}$ (Persamaan~\ref{eq:grad_filter}) menghasilkan gradien filter (ditampilkan pada kanal R):
+{\footnotesize\setlength{\arraycolsep}{3.5pt}
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial U^{(1)}} &= \begin{bmatrix} +0{,}016067 & +0{,}009246 & +0{,}008729 \\ +0{,}009210 & -0{,}008456 & -0{,}008485 \\ +0{,}008691 & -0{,}008737 & -0{,}015971 \end{bmatrix}, &
+    \frac{\partial \mathcal{L}}{\partial F^{(1)}_{:,:,R}} &= \begin{bmatrix} -0{,}022986 & -0{,}015645 & -0{,}000760 \\ -0{,}013861 & -0{,}015736 & +0{,}003909 \\ +0{,}000353 & +0{,}005907 & +0{,}020933 \end{bmatrix}, \\[0.3em]
+    \frac{\partial \mathcal{L}}{\partial U^{(2)}} &= \begin{bmatrix} -0{,}005745 & 0 & 0 \\ 0 & -0{,}006150 & -0{,}006171 \\ 0 & -0{,}006354 & +0{,}005710 \end{bmatrix}, &
+    \frac{\partial \mathcal{L}}{\partial F^{(2)}_{:,:,R}} &= \begin{bmatrix} -0{,}002857 & -0{,}002408 & -0{,}006949 \\ -0{,}002869 & -0{,}015014 & -0{,}012403 \\ -0{,}006167 & -0{,}011623 & -0{,}010131 \end{bmatrix}.
+\end{align*}
+}
+\noindent\textit{Verifikasi numerik:} Uji \textit{central finite-difference} ($\varepsilon = 10^{-6}$) pada seluruh parameter ($M^{(1)}$, $\Sigma^{(1)}$, $\mathbf{b}^{(1)}$, $M^{(2)}$, $\Sigma^{(2)}$, $\mathbf{b}^{(2)}$, $F^{(1)}$, $F^{(2)}$) menghasilkan galat maksimum $\mathbf{1{,}81 \times 10^{-11}}$ ($\ll 10^{-8}$).
+
+\subsection{Hasil Inferensi Monte Carlo \texorpdfstring{($S = 1000$)}{(S=1000)} dan Peta Segmentasi}
+Menjalankan $S = 1000$ sampel $Z^{(\ell, s)} \sim \mathcal{N}(0, 1)$ dengan parameter $(M, \Sigma, \mathbf{b})$ di atas pada $X_{\text{CNN}}$ menghasilkan distribusi prediksi untuk piksel kritis $p_1$ vs $p_5$ serta \textit{heatmap} penuh $3 \times 3$:
+{\footnotesize
+\begin{align*}
+    p_1\; (1,1)\; [\text{BG, } y=0] &: \quad \bar{\hat{p}}_1 = \mathbf{0{,}4434} < 0{,}5, \quad s_{\hat{p},1} = 0{,}0282, \quad [P_{2{,}5}, P_{50}, P_{97{,}5}] = [0{,}3862,\; 0{,}4439,\; 0{,}4985] \implies \hat{y}_1 = \mathbf{0}, \\
+    p_5\; (2,2)\; [\text{Obj, } y=1] &: \quad \bar{\hat{p}}_5 = \mathbf{0{,}5294} \ge 0{,}5, \quad s_{\hat{p},5} = 0{,}0295, \quad [P_{2{,}5}, P_{50}, P_{97{,}5}] = [0{,}4773,\; 0{,}5282,\; 0{,}5899] \implies \hat{y}_5 = \mathbf{1}.
+\end{align*}
+}
+\begin{equation}
+    \text{Heatmap } \bar{\hat{P}}_{3\times 3} = \begin{bmatrix}
+        0{,}4434 & 0{,}4694 & 0{,}4486 \\
+        0{,}4679 & \mathbf{0{,}5294} & \mathbf{0{,}5138} \\
+        0{,}4472 & \mathbf{0{,}5142} & \mathbf{0{,}5024}
+    \end{bmatrix}
+    \;\xrightarrow{\bar{\hat{p}} \ge 0{,}5}\;
+    \text{Prediksi Mask } \hat{Y}_{\text{2D}} = \begin{bmatrix}
+        0 & 0 & 0 \\
+        0 & 1 & 1 \\
+        0 & 1 & 1
+    \end{bmatrix} = Y_{\text{2D}}.
+\end{equation}
+Dengan fitur CNN sebagai input, model DNN bobot berdistribusi berhasil mengklasifikasikan $100\%$ piksel dengan tepat---memisahkan $p_1$ dan $p_5$ yang memiliki RGB identik---sekaligus tetap menghasilkan standar deviasi $s_{\hat{p}}$ dan pita persentil $[P_{2{,}5}, P_{97{,}5}]$.
+
+% =========================================================================
+% BAGIAN 4: PERLUASAN & PERBANDINGAN DENGAN CNN VANILA
+% =========================================================================
+\section{Perluasan ke Full Gaussian-Weight CNN vs CNN Vanila}
+\label{sec:full_gcnn_vs_vanila}
+
+\noindent Selain skema \textit{Hybrid} pada Bagian~\ref{sec:step_by_step}--\ref{sec:contoh_aljabar}, langkah berikutnya yang lebih menyeluruh adalah menjadikan bobot filter konvolusi itu sendiri berdistribusi Gaussian (\textbf{\textit{Full Gaussian-Weight CNN}}): setiap kernel 4D $K^{(\ell)} \in \mathbb{R}^{C_{\text{out}} \times C_{\text{in}} \times k \times k}$ dibentuk lewat \textit{reparameterization trick}:
+\begin{equation}
+    K^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}, \qquad Z^{(\ell)} \sim \mathcal{N}(0, 1),
+    \qquad H^{(\ell)} = \text{Conv2D}\!\left(X^{(\ell-1)},\; K^{(\ell)}\right) + \mathbf{b}^{(\ell)}.
+\end{equation}
+Secara prinsip, hal ini identik dengan model Anda saat ini karena lapisan \textit{Linear/Dense} pada DNN piksel $X W^{(\ell)} + \mathbf{b}^{(\ell)}$ sebenarnya hanyalah konvolusi dengan ukuran kernel $1 \times 1$. Tabel~\ref{tab:compare_models} merangkum perbedaan antara CNN vanila dan varian model Anda.
+
+\begin{table}[H]
+\centering
+\caption{Perbandingan lengkap Pixel-Wise DNN, CNN Vanila, Hybrid CNN$\to$DNN, dan Full Gaussian-Weight CNN.}
+\label{tab:compare_models}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.9cm}XXXX@{}}
+\toprule
+\textbf{Aspek} & \textbf{Pixel-Wise DNN Anda (Saat Ini)} & \textbf{CNN Vanila (Deterministik)} & \textbf{Hybrid (CNN Input $\to$ DNN Berdistribusi)} & \textbf{Full Gaussian-Weight CNN} \\
+\midrule
+\textbf{Bentuk Bobot} & Matriks 2D acak Gaussian: $M + \Sigma \odot Z$ & Kernel 4D deterministik $K$ (nilai skalar tetap) & CNN: filter $F^{(c)}$; DNN: $M + \Sigma \odot Z$ & Kernel 4D acak Gaussian: $M + \Sigma \odot Z$ \\
+\textbf{Konteks Spasial} & Tidak ada ($1{\times}1$ piksel RGB saja) & Kuat (membaca tetangga lokal hingga global) & Kuat (ditangkap oleh fitur $A \in \mathbb{R}^{H\times W\times C}$) & Kuat di setiap lapisan jaringan \\
+\textbf{Jembatan \textit{Reshape}} & $(H,W,3) \to (P,3)$ & Tidak ada (langsung tensor 4D citra) & $(H,W,C) \to (P,C)$ di depan DNN & Tidak ada (langsung tensor 4D citra) \\
+\textbf{Keluaran Inferensi} & Mean, standar deviasi $s_{\hat{p}}$, pita persentil ($S=1000$) & Hanya $1$ peta probabilitas tunggal (\textit{point estimate}) & Mean, $s_{\hat{p}}$, pita persentil dari kepala DNN & Mean, $s_{\hat{p}}$, pita persentil di seluruh jaringan \\
+\textbf{Kepekaan Ambiguitas} & Memodelkan ketidakpastian, namun fitur tumpang tindih & Rawan \textit{overconfident} pada batas objek/silau & Memisahkan kelas lewat fitur CNN + ukur ketidakpastian & Mengukur ketidakpastian fitur spasial sekaligus klasifikasi \\
+\textbf{Kesesuaian Kode Lama} & Basis kode saat ini (Bimbingan \#10--\#12) & Arsitektur baru terpisah & \textbf{Rumus DNN lama tetap $100\%$ utuh} & Mengganti perkalian matriks $X W$ menjadi \texttt{Conv2D} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =========================================================================
+% BAGIAN 5: CONTOH TAMBAHAN CITRA 7x6x3 DENGAN KERNEL 2x2 HINGGA X_CNN
+% =========================================================================
+\clearpage
+\section{Contoh Perhitungan Tambahan: Citra \texorpdfstring{$7 \times 6 \times 3$}{7x6x3} dengan Kernel \texorpdfstring{$2 \times 2$}{2x2} hingga \texorpdfstring{$X_{\text{CNN}}$}{X\_CNN}}
+\label{sec:contoh_7x6}
+
+\noindent Pada bagian ini disajikan contoh perhitungan aljabar lengkap untuk citra RGB berukuran $H = 7$ baris $\times$ $W = 6$ kolom ($P = 7 \times 6 = 42$ piksel, $3$ kanal R, G, B) dengan filter konvolusi berukuran \textbf{genap $k \times k = 2 \times 2$} sampai terbentuk matriks input DNN $X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$ ($C = 2$ filter).
+
+\subsection{Penentuan Ukuran Output \& \textit{Asymmetric Zero-Padding} untuk Kernel \texorpdfstring{$2 \times 2$}{2x2}}
+Untuk konvolusi 2D ber-\textit{stride} $s = 1$ dan kernel $k$, ukuran keluaran ditentukan oleh rumus umum:
+\begin{equation}
+    H_{\text{out}} = H + p_{\text{atas}} + p_{\text{bawah}} - k + 1, \qquad
+    W_{\text{out}} = W + p_{\text{kiri}} + p_{\text{kanan}} - k + 1.
+\end{equation}
+
+\begin{notebox}
+\textbf{Mengapa Kernel Genap ($k = 2$) Memerlukan \textit{Asymmetric Padding} pada Segmentasi Piksel?}\\
+Pada $H = 7$, $W = 6$, dan $k = 2$:
+\begin{itemize}\setlength{\itemsep}{1pt}
+    \item Jika \textbf{tanpa padding} ($p = 0$): ukuran menyusut menjadi $(7-2+1) \times (6-2+1) = 6 \times 5$ ($30$ piksel $\neq 42$ piksel pada \textit{mask}).
+    \item Jika \textbf{\textit{symmetric padding}} ($p_{\text{atas}} = p_{\text{bawah}} = p_{\text{kiri}} = p_{\text{kanan}} = 1$): ukuran membesar menjadi $(7+2-2+1) \times (6+2-2+1) = 8 \times 7$ ($56$ piksel).
+    \item Untuk mempertahankan resolusi \textbf{tepat $7 \times 6$ ($42$ piksel)} agar sejajar $1$-ke-$1$ dengan \textit{ground truth mask} $Y_{\text{2D}}$, diperlukan total padding $p_{\text{atas}} + p_{\text{bawah}} = k - 1 = 1$ dan $p_{\text{kiri}} + p_{\text{kanan}} = 1$. Maka kita gunakan \textbf{\textit{asymmetric zero-padding}}: $p_{\text{atas}} = 0,\; p_{\text{bawah}} = 1,\; p_{\text{kiri}} = 0,\; p_{\text{kanan}} = 1$ (menambah $1$ baris nol di paling bawah dan $1$ kolom nol di paling kanan), sehingga $\tilde{I} \in \mathbb{R}^{8 \times 7 \times 3}$ dan keluaran kembali tepat $7 \times 6$.
+\end{itemize}
+\end{notebox}
+
+\subsection{Data Citra RGB \texorpdfstring{$7 \times 6 \times 3$}{7x6x3}, Mask Target, Matriks Padding, \& Filter \texorpdfstring{$2 \times 2$}{2x2}}
+Citra dirancang memiliki objek/polip $3 \times 3$ pada baris $3..5$, kolom $3..5$ ($9$ piksel, $y=1$) dan satu piksel \textit{background} kemerahan $(1,1)$ bernilai $(0{,}8;\; 0{,}4;\; 0{,}3)$ yang identik dengan tepi kiri objek pada $(3,3), (4,3), (5,3)$:
+{\footnotesize\setlength{\arraycolsep}{3.2pt}
+\begin{align}
+I_{:,:,R} &= \begin{bmatrix}
+    \mathbf{0{,}8} & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}8} & \mathbf{0{,}9} & \mathbf{0{,}9} & 0{,}3 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}8} & \mathbf{0{,}9} & \mathbf{0{,}9} & 0{,}3 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}8} & \mathbf{0{,}9} & \mathbf{0{,}9} & 0{,}3 \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3
+\end{bmatrix}, &
+I_{:,:,G} &= \begin{bmatrix}
+    \mathbf{0{,}4} & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}4} & \mathbf{0{,}5} & \mathbf{0{,}5} & 0{,}2 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}4} & \mathbf{0{,}5} & \mathbf{0{,}5} & 0{,}2 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}4} & \mathbf{0{,}5} & \mathbf{0{,}5} & 0{,}2 \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2
+\end{bmatrix}, \\[0.45em]
+I_{:,:,B} &= \begin{bmatrix}
+    \mathbf{0{,}3} & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}3} & \mathbf{0{,}3} & \mathbf{0{,}3} & 0{,}2 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}3} & \mathbf{0{,}3} & \mathbf{0{,}3} & 0{,}2 \\
+    0{,}2 & 0{,}2 & \mathbf{0{,}3} & \mathbf{0{,}3} & \mathbf{0{,}3} & 0{,}2 \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2
+\end{bmatrix}, &
+Y_{\text{2D}} &= \begin{bmatrix}
+    0 & 0 & 0 & 0 & 0 & 0 \\
+    0 & 0 & 0 & 0 & 0 & 0 \\
+    0 & 0 & \mathbf{1} & \mathbf{1} & \mathbf{1} & 0 \\
+    0 & 0 & \mathbf{1} & \mathbf{1} & \mathbf{1} & 0 \\
+    0 & 0 & \mathbf{1} & \mathbf{1} & \mathbf{1} & 0 \\
+    0 & 0 & 0 & 0 & 0 & 0 \\
+    0 & 0 & 0 & 0 & 0 & 0
+\end{bmatrix}.
+\end{align}
+}
+Setelah \textit{asymmetric zero-padding} ($p_{\text{bawah}} = 1, p_{\text{kanan}} = 1$), terbentuk tensor $\tilde{I} \in \mathbb{R}^{8 \times 7 \times 3}$ pada ketiga kanal (R, G, B) beserta $2$ buah filter $2 \times 2 \times 3$ ($b_{\text{conv}}^{(1)} = b_{\text{conv}}^{(2)} = 0$):
+{\footnotesize\setlength{\arraycolsep}{2.0pt}
+\begin{align}
+\tilde{I}_{:,:,R} &= \begin{bmatrix}
+    0{,}8 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}8 & 0{,}9 & 0{,}9 & 0{,}3 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}8 & 0{,}9 & 0{,}9 & 0{,}3 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}8 & 0{,}9 & 0{,}9 & 0{,}3 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}3 & \mathbf{0} \\
+    \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0}
+\end{bmatrix}, &
+\tilde{I}_{:,:,G} &= \begin{bmatrix}
+    0{,}4 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}4 & 0{,}5 & 0{,}5 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}4 & 0{,}5 & 0{,}5 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}4 & 0{,}5 & 0{,}5 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0}
+\end{bmatrix}, &
+\tilde{I}_{:,:,B} &= \begin{bmatrix}
+    0{,}3 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}3 & 0{,}3 & 0{,}3 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & 0{,}2 & \mathbf{0} \\
+    \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0} & \mathbf{0}
+\end{bmatrix},
+\end{align}
+\begin{align}
+F^{(1)}_{:,:,R} &= \begin{bmatrix} 0{,}4 & 0{,}4 \\ 0{,}4 & 0{,}4 \end{bmatrix}, &
+F^{(1)}_{:,:,G} &= \begin{bmatrix} -0{,}2 & -0{,}2 \\ -0{,}2 & -0{,}2 \end{bmatrix}, &
+F^{(1)}_{:,:,B} &= \begin{bmatrix} -0{,}1 & -0{,}1 \\ -0{,}1 & -0{,}1 \end{bmatrix}, \nonumber \\
+F^{(2)}_{:,:,R} &= \begin{bmatrix} -0{,}5 & 0{,}5 \\ -0{,}5 & 0{,}5 \end{bmatrix}, &
+F^{(2)}_{:,:,G} &= \begin{bmatrix} 0{,}2 & -0{,}2 \\ 0{,}2 & -0{,}2 \end{bmatrix}, &
+F^{(2)}_{:,:,B} &= \begin{bmatrix} 0{,}1 & -0{,}1 \\ 0{,}1 & -0{,}1 \end{bmatrix}.
+\end{align}
+}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    cellbox/.style={draw=black!45, minimum width=0.52cm, minimum height=0.38cm, font=\scriptsize, anchor=center},
+    pcell/.style={draw=black!35, fill=gray!14, text=dgpgray, font=\scriptsize\bfseries},
+    objcell/.style={fill=green!14},
+    distcell/.style={fill=red!14}
+]
+    % Grid padded 8x7 kanal R
+    \matrix (mPad) [matrix of nodes, ampersand replacement=\&, nodes={cellbox}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        |[distcell]| $0{,}8$ \& $0{,}2$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        $0{,}2$ \& $0{,}2$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        $0{,}2$ \& $0{,}2$ \& |[objcell]| $0{,}8$ \& |[objcell]| $0{,}9$ \& |[objcell]| $0{,}9$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        $0{,}2$ \& $0{,}2$ \& |[objcell]| $0{,}8$ \& |[objcell]| $0{,}9$ \& |[objcell]| $0{,}9$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        $0{,}2$ \& $0{,}2$ \& |[objcell]| $0{,}8$ \& |[objcell]| $0{,}9$ \& |[objcell]| $0{,}9$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        $0{,}2$ \& $0{,}2$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        $0{,}2$ \& $0{,}2$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& $0{,}3$ \& |[pcell]| $0$ \\
+        |[pcell]| $0$ \& |[pcell]| $0$ \& |[pcell]| $0$ \& |[pcell]| $0$ \& |[pcell]| $0$ \& |[pcell]| $0$ \& |[pcell]| $0$ \\
+    };
+    \node[above=0.06cm of mPad, font=\scriptsize\bfseries] {$\tilde{I}_{:,:,R} \in \mathbb{R}^{8 \times 7}$ (+ G, B)};
+    % Sorot jendela 2x2 di posisi (3,2) dan pojok (7,6)
+    \draw[dgporange, very thick] (mPad-3-2.north west) rectangle (mPad-4-3.south east);
+    \draw[dgpblue, dashed, very thick] (mPad-7-6.north west) rectangle (mPad-8-7.south east);
+    \node[below=0.06cm of mPad, font=\scriptsize, align=center] {Oranye: jendela $2{\times}2$ di $(3,2)$\\Biru putus: jendela $(7,6)$ dgn \textit{pad} $0$};
+
+    \node[cnnblock, right=0.65cm of mPad] (conv2) {Conv2D $2{\times}2$\\+ ReLU\\($C=2$ filter)};
+    \draw[arr] (mPad.east) -- (conv2.west);
+
+    % Feature map A1 & A2 ringkas
+    \node[block, right=0.65cm of conv2, yshift=0.95cm, minimum width=2.8cm] (fa1) {Feature Map $A^{(1)}$\\Ukuran $7 \times 6$};
+    \node[block, right=0.65cm of conv2, yshift=-0.95cm, minimum width=2.8cm] (fa2) {Feature Map $A^{(2)}$\\Ukuran $7 \times 6$};
+    \draw[arr] (conv2.east) -- (fa1.west);
+    \draw[arr] (conv2.east) -- (fa2.west);
+
+    % Reshape -> X_CNN (42x2)
+    \node[dnnblock, right=0.80cm of conv2, xshift=3.45cm, minimum width=3.1cm] (fxcnn) {\textbf{Spatial Reshape}\\$X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$\\Baris $p_1 \dots p_{42}$\\($n_0 = 2$ fitur/piksel)};
+    \draw[arr] (fa1.east) -- (fxcnn.west);
+    \draw[arr] (fa2.east) -- (fxcnn.west);
+\end{tikzpicture}%
+}
+\caption{Diagram Alir 4: Transformasi citra RGB $7\times 6\times 3$ yang diberi \textit{asymmetric zero-padding} ($8\times 7\times 3$) melalui $2$ filter kernel $2\times 2$ hingga terbentuk matriks $X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$.}
+\label{fig:flow_7x6}
+\end{figure}
+
+\subsection{Perhitungan Manual Lengkap Konvolusi \texorpdfstring{$2 \times 2$}{2x2} untuk Seluruh \texorpdfstring{$42$}{42} Posisi}
+Pada setiap posisi $(i, j)$ dengan $i \in \{1,\dots,7\}$ dan $j \in \{1,\dots,6\}$, kita mengambil irisan $2 \times 2$ dari baris $\{i, i+1\}$ dan kolom $\{j, j+1\}$ pada $\tilde{I}$, mengalikannya per elemen dengan $F^{(c)}$ di ketiga kanal (R, G, B --- total $2 \times 2 \times 3 = 12$ suku perkalian), lalu menerapkan $\text{ReLU}(u) = \max(0, u)$.
+
+\subsubsection*{5.3.1 Penjabaran Eksplisit \texorpdfstring{$12$}{12} Suku Perkalian untuk Seluruh \texorpdfstring{$42$}{42} Posisi (\texorpdfstring{$p_1$}{p1} s.d. \texorpdfstring{$p_{42}$}{p42})}
+\begin{enumerate}\setlength{\itemsep}{3pt}
+    \item \textbf{Posisi $(1,1)$ ($p_{1}$, $y_{1} = 0$) --- Piksel \textit{Background} Distractor Kemerahan (RGB identik tepi polip):}
+    {\footnotesize
+    \[
+    \text{Patch}_{1,1}^{(R)} = \begin{bmatrix} 0{,}8 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{1,1}^{(G)} = \begin{bmatrix} 0{,}4 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{1,1}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{1,1,1} &= \big[0{,}4(0{,}8) + 0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}4) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}56 - 0{,}20 - 0{,}09 = \mathbf{0{,}27} \implies A_{1,1,1} = \mathbf{0{,}27}, \\
+    U_{1,1,2} &= \big[(-0{,}5)(0{,}8) + (0{,}5)(0{,}2) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}2)\big] \\
+              &\quad + \big[(0{,}2)(0{,}4) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= -0{,}30 + 0{,}04 + 0{,}01 = \mathbf{-0{,}25} \xrightarrow{\text{ReLU}} A_{1,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(1,2)$ ($p_{2}$, $y_{2} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{1,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0{,}2 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{1,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{1,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{1,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}3) + 0{,}4(0{,}2) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}40 - 0{,}16 - 0{,}08 = \mathbf{0{,}16} \implies A_{1,2,1} = \mathbf{0{,}16}, \\
+    U_{1,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}10 + 0{,}00 + 0{,}00 = \mathbf{0{,}10} \implies A_{1,2,2} = \mathbf{0{,}10}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(1,3)$ ($p_{3}$, $y_{3} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{1,3}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{1,3}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{1,3}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{1,3,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}48 - 0{,}16 - 0{,}08 = \mathbf{0{,}24} \implies A_{1,3,1} = \mathbf{0{,}24}, \\
+    U_{1,3,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{1,3,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(1,4)$ ($p_{4}$, $y_{4} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{1,4}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{1,4}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{1,4}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{1,4,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}48 - 0{,}16 - 0{,}08 = \mathbf{0{,}24} \implies A_{1,4,1} = \mathbf{0{,}24}, \\
+    U_{1,4,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{1,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(1,5)$ ($p_{5}$, $y_{5} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{1,5}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{1,5}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{1,5}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{1,5,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}48 - 0{,}16 - 0{,}08 = \mathbf{0{,}24} \implies A_{1,5,1} = \mathbf{0{,}24}, \\
+    U_{1,5,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{1,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(1,6)$ ($p_{6}$, $y_{6} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (kolom kanan):}
+    {\footnotesize
+    \[
+    \text{Patch}_{1,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0{,}3 & 0 \end{bmatrix},\quad
+    \text{Patch}_{1,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix},\quad
+    \text{Patch}_{1,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{1,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0{,}3) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{1,6,1} = \mathbf{0{,}12}, \\
+    U_{1,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0{,}3) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= -0{,}30 + 0{,}08 + 0{,}04 = \mathbf{-0{,}18} \xrightarrow{\text{ReLU}} A_{1,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(2,1)$ ($p_{7}$, $y_{7} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{2,1}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{2,1}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{2,1}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{2,1,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}32 - 0{,}16 - 0{,}08 = \mathbf{0{,}08} \implies A_{2,1,1} = \mathbf{0{,}08}, \\
+    U_{2,1,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}2) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}2)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{2,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(2,2)$ ($p_{8}$, $y_{8} = 0$) --- Piksel \textit{Background} Berbatasan dengan Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{2,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0{,}2 & 0{,}8 \end{bmatrix},\quad
+    \text{Patch}_{2,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}4 \end{bmatrix},\quad
+    \text{Patch}_{2,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{2,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}3) + 0{,}4(0{,}2) + 0{,}4(0{,}8)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}4)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}60 - 0{,}20 - 0{,}09 = \mathbf{0{,}31} \implies A_{2,2,1} = \mathbf{0{,}31}, \\
+    U_{2,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}8)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}4)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}35 - 0{,}04 - 0{,}01 = \mathbf{0{,}30} \implies A_{2,2,2} = \mathbf{0{,}30}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(2,3)$ ($p_{9}$, $y_{9} = 0$) --- Piksel \textit{Background} Berbatasan dengan Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{2,3}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}8 & 0{,}9 \end{bmatrix},\quad
+    \text{Patch}_{2,3}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}4 & 0{,}5 \end{bmatrix},\quad
+    \text{Patch}_{2,3}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}3 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{2,3,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}8) + 0{,}4(0{,}9)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}92 - 0{,}26 - 0{,}10 = \mathbf{0{,}56} \implies A_{2,3,1} = \mathbf{0{,}56}, \\
+    U_{2,3,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}8) + (0{,}5)(0{,}9)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}4) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}05 - 0{,}02 + 0{,}00 = \mathbf{0{,}03} \implies A_{2,3,2} = \mathbf{0{,}03}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(2,4)$ ($p_{10}$, $y_{10} = 0$) --- Piksel \textit{Background} Berbatasan dengan Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{2,4}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}9 & 0{,}9 \end{bmatrix},\quad
+    \text{Patch}_{2,4}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}5 & 0{,}5 \end{bmatrix},\quad
+    \text{Patch}_{2,4}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}3 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{2,4,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}9) + 0{,}4(0{,}9)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}96 - 0{,}28 - 0{,}10 = \mathbf{0{,}58} \implies A_{2,4,1} = \mathbf{0{,}58}, \\
+    U_{2,4,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}9) + (0{,}5)(0{,}9)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}5) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{2,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(2,5)$ ($p_{11}$, $y_{11} = 0$) --- Piksel \textit{Background} Berbatasan dengan Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{2,5}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}9 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{2,5}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}5 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{2,5}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}3 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{2,5,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}9) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}72 - 0{,}22 - 0{,}09 = \mathbf{0{,}41} \implies A_{2,5,1} = \mathbf{0{,}41}, \\
+    U_{2,5,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}9) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}5) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}2)\big] \\
+              &= -0{,}30 + 0{,}06 + 0{,}01 = \mathbf{-0{,}23} \xrightarrow{\text{ReLU}} A_{2,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(2,6)$ ($p_{12}$, $y_{12} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (kolom kanan):}
+    {\footnotesize
+    \[
+    \text{Patch}_{2,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0{,}3 & 0 \end{bmatrix},\quad
+    \text{Patch}_{2,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix},\quad
+    \text{Patch}_{2,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{2,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0{,}3) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{2,6,1} = \mathbf{0{,}12}, \\
+    U_{2,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0{,}3) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= -0{,}30 + 0{,}08 + 0{,}04 = \mathbf{-0{,}18} \xrightarrow{\text{ReLU}} A_{2,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(3,1)$ ($p_{13}$, $y_{13} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{3,1}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{3,1}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{3,1}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{3,1,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}32 - 0{,}16 - 0{,}08 = \mathbf{0{,}08} \implies A_{3,1,1} = \mathbf{0{,}08}, \\
+    U_{3,1,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}2) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}2)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{3,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(3,2)$ ($p_{14}$, $y_{14} = 0$) --- Piksel Tepi Kiri Dekat Batas Polip (kotak oranye pada Gambar~\ref{fig:flow_7x6}):}
+    {\footnotesize
+    \[
+    \text{Patch}_{3,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}8 \\ 0{,}2 & 0{,}8 \end{bmatrix},\quad
+    \text{Patch}_{3,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}4 \\ 0{,}2 & 0{,}4 \end{bmatrix},\quad
+    \text{Patch}_{3,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0{,}2 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{3,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}8) + 0{,}4(0{,}2) + 0{,}4(0{,}8)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}4)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}80 - 0{,}24 - 0{,}10 = \mathbf{0{,}46} \implies A_{3,2,1} = \mathbf{0{,}46}, \\
+    U_{3,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}8) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}8)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}4)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}60 - 0{,}08 - 0{,}02 = \mathbf{0{,}50} \implies A_{3,2,2} = \mathbf{0{,}50}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(3,3)$ ($p_{15}$, $y_{15} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{3,3}^{(R)} = \begin{bmatrix} 0{,}8 & 0{,}9 \\ 0{,}8 & 0{,}9 \end{bmatrix},\quad
+    \text{Patch}_{3,3}^{(G)} = \begin{bmatrix} 0{,}4 & 0{,}5 \\ 0{,}4 & 0{,}5 \end{bmatrix},\quad
+    \text{Patch}_{3,3}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{3,3,1} &= \big[0{,}4(0{,}8) + 0{,}4(0{,}9) + 0{,}4(0{,}8) + 0{,}4(0{,}9)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}4) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}4) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 1{,}36 - 0{,}36 - 0{,}12 = \mathbf{0{,}88} \implies A_{3,3,1} = \mathbf{0{,}88}, \\
+    U_{3,3,2} &= \big[(-0{,}5)(0{,}8) + (0{,}5)(0{,}9) + (-0{,}5)(0{,}8) + (0{,}5)(0{,}9)\big] \\
+              &\quad + \big[(0{,}2)(0{,}4) + (-0{,}2)(0{,}5) + (0{,}2)(0{,}4) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}10 - 0{,}04 + 0{,}00 = \mathbf{0{,}06} \implies A_{3,3,2} = \mathbf{0{,}06}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(3,4)$ ($p_{16}$, $y_{16} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{3,4}^{(R)} = \begin{bmatrix} 0{,}9 & 0{,}9 \\ 0{,}9 & 0{,}9 \end{bmatrix},\quad
+    \text{Patch}_{3,4}^{(G)} = \begin{bmatrix} 0{,}5 & 0{,}5 \\ 0{,}5 & 0{,}5 \end{bmatrix},\quad
+    \text{Patch}_{3,4}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{3,4,1} &= \big[0{,}4(0{,}9) + 0{,}4(0{,}9) + 0{,}4(0{,}9) + 0{,}4(0{,}9)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 1{,}44 - 0{,}40 - 0{,}12 = \mathbf{0{,}92} \implies A_{3,4,1} = \mathbf{0{,}92}, \\
+    U_{3,4,2} &= \big[(-0{,}5)(0{,}9) + (0{,}5)(0{,}9) + (-0{,}5)(0{,}9) + (0{,}5)(0{,}9)\big] \\
+              &\quad + \big[(0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (0{,}2)(0{,}5) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{3,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(3,5)$ ($p_{17}$, $y_{17} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{3,5}^{(R)} = \begin{bmatrix} 0{,}9 & 0{,}3 \\ 0{,}9 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{3,5}^{(G)} = \begin{bmatrix} 0{,}5 & 0{,}2 \\ 0{,}5 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{3,5}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}2 \\ 0{,}3 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{3,5,1} &= \big[0{,}4(0{,}9) + 0{,}4(0{,}3) + 0{,}4(0{,}9) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}96 - 0{,}28 - 0{,}10 = \mathbf{0{,}58} \implies A_{3,5,1} = \mathbf{0{,}58}, \\
+    U_{3,5,2} &= \big[(-0{,}5)(0{,}9) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}9) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}5) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}2)\big] \\
+              &= -0{,}60 + 0{,}12 + 0{,}02 = \mathbf{-0{,}46} \xrightarrow{\text{ReLU}} A_{3,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(3,6)$ ($p_{18}$, $y_{18} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (kolom kanan):}
+    {\footnotesize
+    \[
+    \text{Patch}_{3,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0{,}3 & 0 \end{bmatrix},\quad
+    \text{Patch}_{3,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix},\quad
+    \text{Patch}_{3,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{3,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0{,}3) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{3,6,1} = \mathbf{0{,}12}, \\
+    U_{3,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0{,}3) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= -0{,}30 + 0{,}08 + 0{,}04 = \mathbf{-0{,}18} \xrightarrow{\text{ReLU}} A_{3,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(4,1)$ ($p_{19}$, $y_{19} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{4,1}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{4,1}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{4,1}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{4,1,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}32 - 0{,}16 - 0{,}08 = \mathbf{0{,}08} \implies A_{4,1,1} = \mathbf{0{,}08}, \\
+    U_{4,1,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}2) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}2)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{4,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(4,2)$ ($p_{20}$, $y_{20} = 0$) --- Piksel \textit{Background} Berbatasan dengan Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{4,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}8 \\ 0{,}2 & 0{,}8 \end{bmatrix},\quad
+    \text{Patch}_{4,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}4 \\ 0{,}2 & 0{,}4 \end{bmatrix},\quad
+    \text{Patch}_{4,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0{,}2 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{4,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}8) + 0{,}4(0{,}2) + 0{,}4(0{,}8)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}4)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}80 - 0{,}24 - 0{,}10 = \mathbf{0{,}46} \implies A_{4,2,1} = \mathbf{0{,}46}, \\
+    U_{4,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}8) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}8)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}4)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}60 - 0{,}08 - 0{,}02 = \mathbf{0{,}50} \implies A_{4,2,2} = \mathbf{0{,}50}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(4,3)$ ($p_{21}$, $y_{21} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{4,3}^{(R)} = \begin{bmatrix} 0{,}8 & 0{,}9 \\ 0{,}8 & 0{,}9 \end{bmatrix},\quad
+    \text{Patch}_{4,3}^{(G)} = \begin{bmatrix} 0{,}4 & 0{,}5 \\ 0{,}4 & 0{,}5 \end{bmatrix},\quad
+    \text{Patch}_{4,3}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{4,3,1} &= \big[0{,}4(0{,}8) + 0{,}4(0{,}9) + 0{,}4(0{,}8) + 0{,}4(0{,}9)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}4) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}4) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 1{,}36 - 0{,}36 - 0{,}12 = \mathbf{0{,}88} \implies A_{4,3,1} = \mathbf{0{,}88}, \\
+    U_{4,3,2} &= \big[(-0{,}5)(0{,}8) + (0{,}5)(0{,}9) + (-0{,}5)(0{,}8) + (0{,}5)(0{,}9)\big] \\
+              &\quad + \big[(0{,}2)(0{,}4) + (-0{,}2)(0{,}5) + (0{,}2)(0{,}4) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}10 - 0{,}04 + 0{,}00 = \mathbf{0{,}06} \implies A_{4,3,2} = \mathbf{0{,}06}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(4,4)$ ($p_{22}$, $y_{22} = 1$) --- Piksel Interior Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{4,4}^{(R)} = \begin{bmatrix} 0{,}9 & 0{,}9 \\ 0{,}9 & 0{,}9 \end{bmatrix},\quad
+    \text{Patch}_{4,4}^{(G)} = \begin{bmatrix} 0{,}5 & 0{,}5 \\ 0{,}5 & 0{,}5 \end{bmatrix},\quad
+    \text{Patch}_{4,4}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{4,4,1} &= \big[0{,}4(0{,}9) + 0{,}4(0{,}9) + 0{,}4(0{,}9) + 0{,}4(0{,}9)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 1{,}44 - 0{,}40 - 0{,}12 = \mathbf{0{,}92} \implies A_{4,4,1} = \mathbf{0{,}92}, \\
+    U_{4,4,2} &= \big[(-0{,}5)(0{,}9) + (0{,}5)(0{,}9) + (-0{,}5)(0{,}9) + (0{,}5)(0{,}9)\big] \\
+              &\quad + \big[(0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (0{,}2)(0{,}5) + (-0{,}2)(0{,}5)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}3)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{4,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(4,5)$ ($p_{23}$, $y_{23} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{4,5}^{(R)} = \begin{bmatrix} 0{,}9 & 0{,}3 \\ 0{,}9 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{4,5}^{(G)} = \begin{bmatrix} 0{,}5 & 0{,}2 \\ 0{,}5 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{4,5}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}2 \\ 0{,}3 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{4,5,1} &= \big[0{,}4(0{,}9) + 0{,}4(0{,}3) + 0{,}4(0{,}9) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}96 - 0{,}28 - 0{,}10 = \mathbf{0{,}58} \implies A_{4,5,1} = \mathbf{0{,}58}, \\
+    U_{4,5,2} &= \big[(-0{,}5)(0{,}9) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}9) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}5) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}3) + (-0{,}1)(0{,}2)\big] \\
+              &= -0{,}60 + 0{,}12 + 0{,}02 = \mathbf{-0{,}46} \xrightarrow{\text{ReLU}} A_{4,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(4,6)$ ($p_{24}$, $y_{24} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (kolom kanan):}
+    {\footnotesize
+    \[
+    \text{Patch}_{4,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0{,}3 & 0 \end{bmatrix},\quad
+    \text{Patch}_{4,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix},\quad
+    \text{Patch}_{4,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{4,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0{,}3) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{4,6,1} = \mathbf{0{,}12}, \\
+    U_{4,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0{,}3) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= -0{,}30 + 0{,}08 + 0{,}04 = \mathbf{-0{,}18} \xrightarrow{\text{ReLU}} A_{4,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(5,1)$ ($p_{25}$, $y_{25} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{5,1}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{5,1}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{5,1}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{5,1,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}32 - 0{,}16 - 0{,}08 = \mathbf{0{,}08} \implies A_{5,1,1} = \mathbf{0{,}08}, \\
+    U_{5,1,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}2) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}2)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{5,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(5,2)$ ($p_{26}$, $y_{26} = 0$) --- Piksel \textit{Background} Berbatasan dengan Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{5,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}8 \\ 0{,}2 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{5,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}4 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{5,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{5,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}8) + 0{,}4(0{,}2) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}60 - 0{,}20 - 0{,}09 = \mathbf{0{,}31} \implies A_{5,2,1} = \mathbf{0{,}31}, \\
+    U_{5,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}8) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}4) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}35 - 0{,}04 - 0{,}01 = \mathbf{0{,}30} \implies A_{5,2,2} = \mathbf{0{,}30}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(5,3)$ ($p_{27}$, $y_{27} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{5,3}^{(R)} = \begin{bmatrix} 0{,}8 & 0{,}9 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{5,3}^{(G)} = \begin{bmatrix} 0{,}4 & 0{,}5 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{5,3}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{5,3,1} &= \big[0{,}4(0{,}8) + 0{,}4(0{,}9) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}4) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}92 - 0{,}26 - 0{,}10 = \mathbf{0{,}56} \implies A_{5,3,1} = \mathbf{0{,}56}, \\
+    U_{5,3,2} &= \big[(-0{,}5)(0{,}8) + (0{,}5)(0{,}9) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}4) + (-0{,}2)(0{,}5) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}05 - 0{,}02 + 0{,}00 = \mathbf{0{,}03} \implies A_{5,3,2} = \mathbf{0{,}03}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(5,4)$ ($p_{28}$, $y_{28} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{5,4}^{(R)} = \begin{bmatrix} 0{,}9 & 0{,}9 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{5,4}^{(G)} = \begin{bmatrix} 0{,}5 & 0{,}5 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{5,4}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{5,4,1} &= \big[0{,}4(0{,}9) + 0{,}4(0{,}9) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}96 - 0{,}28 - 0{,}10 = \mathbf{0{,}58} \implies A_{5,4,1} = \mathbf{0{,}58}, \\
+    U_{5,4,2} &= \big[(-0{,}5)(0{,}9) + (0{,}5)(0{,}9) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}5) + (-0{,}2)(0{,}5) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}3) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{5,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(5,5)$ ($p_{29}$, $y_{29} = 1$) --- Piksel \textit{Object}/Polip:}
+    {\footnotesize
+    \[
+    \text{Patch}_{5,5}^{(R)} = \begin{bmatrix} 0{,}9 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{5,5}^{(G)} = \begin{bmatrix} 0{,}5 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{5,5}^{(B)} = \begin{bmatrix} 0{,}3 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{5,5,1} &= \big[0{,}4(0{,}9) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}72 - 0{,}22 - 0{,}09 = \mathbf{0{,}41} \implies A_{5,5,1} = \mathbf{0{,}41}, \\
+    U_{5,5,2} &= \big[(-0{,}5)(0{,}9) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}5) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}3) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= -0{,}30 + 0{,}06 + 0{,}01 = \mathbf{-0{,}23} \xrightarrow{\text{ReLU}} A_{5,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(5,6)$ ($p_{30}$, $y_{30} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (kolom kanan):}
+    {\footnotesize
+    \[
+    \text{Patch}_{5,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0{,}3 & 0 \end{bmatrix},\quad
+    \text{Patch}_{5,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix},\quad
+    \text{Patch}_{5,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{5,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0{,}3) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{5,6,1} = \mathbf{0{,}12}, \\
+    U_{5,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0{,}3) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= -0{,}30 + 0{,}08 + 0{,}04 = \mathbf{-0{,}18} \xrightarrow{\text{ReLU}} A_{5,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(6,1)$ ($p_{31}$, $y_{31} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{6,1}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{6,1}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{6,1}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{6,1,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0{,}2)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}32 - 0{,}16 - 0{,}08 = \mathbf{0{,}08} \implies A_{6,1,1} = \mathbf{0{,}08}, \\
+    U_{6,1,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}2) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}2)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{6,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(6,2)$ ($p_{32}$, $y_{32} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{6,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0{,}2 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{6,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{6,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{6,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}3) + 0{,}4(0{,}2) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}40 - 0{,}16 - 0{,}08 = \mathbf{0{,}16} \implies A_{6,2,1} = \mathbf{0{,}16}, \\
+    U_{6,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}2) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}10 + 0{,}00 + 0{,}00 = \mathbf{0{,}10} \implies A_{6,2,2} = \mathbf{0{,}10}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(6,3)$ ($p_{33}$, $y_{33} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{6,3}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{6,3}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{6,3}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{6,3,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}48 - 0{,}16 - 0{,}08 = \mathbf{0{,}24} \implies A_{6,3,1} = \mathbf{0{,}24}, \\
+    U_{6,3,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{6,3,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(6,4)$ ($p_{34}$, $y_{34} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{6,4}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{6,4}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{6,4}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{6,4,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}48 - 0{,}16 - 0{,}08 = \mathbf{0{,}24} \implies A_{6,4,1} = \mathbf{0{,}24}, \\
+    U_{6,4,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{6,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(6,5)$ ($p_{35}$, $y_{35} = 0$) --- Piksel \textit{Background}:}
+    {\footnotesize
+    \[
+    \text{Patch}_{6,5}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0{,}3 & 0{,}3 \end{bmatrix},\quad
+    \text{Patch}_{6,5}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix},\quad
+    \text{Patch}_{6,5}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0{,}2 & 0{,}2 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{6,5,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0{,}3)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}48 - 0{,}16 - 0{,}08 = \mathbf{0{,}24} \implies A_{6,5,1} = \mathbf{0{,}24}, \\
+    U_{6,5,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0{,}3) + (0{,}5)(0{,}3)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0{,}2) + (-0{,}2)(0{,}2)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0{,}2) + (-0{,}1)(0{,}2)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{6,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(6,6)$ ($p_{36}$, $y_{36} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (kolom kanan):}
+    {\footnotesize
+    \[
+    \text{Patch}_{6,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0{,}3 & 0 \end{bmatrix},\quad
+    \text{Patch}_{6,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix},\quad
+    \text{Patch}_{6,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0{,}2 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{6,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0{,}3) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{6,6,1} = \mathbf{0{,}12}, \\
+    U_{6,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0{,}3) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0{,}2) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0{,}2) + (-0{,}1)(0)\big] \\
+              &= -0{,}30 + 0{,}08 + 0{,}04 = \mathbf{-0{,}18} \xrightarrow{\text{ReLU}} A_{6,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(7,1)$ ($p_{37}$, $y_{37} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (baris bawah):}
+    {\footnotesize
+    \[
+    \text{Patch}_{7,1}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,1}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,1}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{7,1,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}2) + 0{,}4(0) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}16 - 0{,}08 - 0{,}04 = \mathbf{0{,}04} \implies A_{7,1,1} = \mathbf{0{,}04}, \\
+    U_{7,1,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}2) + (-0{,}5)(0) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{7,1,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(7,2)$ ($p_{38}$, $y_{38} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (baris bawah):}
+    {\footnotesize
+    \[
+    \text{Patch}_{7,2}^{(R)} = \begin{bmatrix} 0{,}2 & 0{,}3 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,2}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,2}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{7,2,1} &= \big[0{,}4(0{,}2) + 0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}20 - 0{,}08 - 0{,}04 = \mathbf{0{,}08} \implies A_{7,2,1} = \mathbf{0{,}08}, \\
+    U_{7,2,2} &= \big[(-0{,}5)(0{,}2) + (0{,}5)(0{,}3) + (-0{,}5)(0) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}05 + 0{,}00 + 0{,}00 = \mathbf{0{,}05} \implies A_{7,2,2} = \mathbf{0{,}05}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(7,3)$ ($p_{39}$, $y_{39} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (baris bawah):}
+    {\footnotesize
+    \[
+    \text{Patch}_{7,3}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,3}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,3}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{7,3,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{7,3,1} = \mathbf{0{,}12}, \\
+    U_{7,3,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{7,3,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(7,4)$ ($p_{40}$, $y_{40} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (baris bawah):}
+    {\footnotesize
+    \[
+    \text{Patch}_{7,4}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,4}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,4}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{7,4,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{7,4,1} = \mathbf{0{,}12}, \\
+    U_{7,4,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{7,4,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(7,5)$ ($p_{41}$, $y_{41} = 0$) --- Piksel \textit{Background} Memakai \textit{Asymmetric Zero-Padding} (baris bawah):}
+    {\footnotesize
+    \[
+    \text{Patch}_{7,5}^{(R)} = \begin{bmatrix} 0{,}3 & 0{,}3 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,5}^{(G)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,5}^{(B)} = \begin{bmatrix} 0{,}2 & 0{,}2 \\ 0 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{7,5,1} &= \big[0{,}4(0{,}3) + 0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}24 - 0{,}08 - 0{,}04 = \mathbf{0{,}12} \implies A_{7,5,1} = \mathbf{0{,}12}, \\
+    U_{7,5,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0{,}3) + (-0{,}5)(0) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0{,}2) + (0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0{,}2) + (0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}00 + 0{,}00 + 0{,}00 = \mathbf{0{,}00} \implies A_{7,5,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+
+    \item \textbf{Posisi $(7,6)$ ($p_{42}$, $y_{42} = 0$) --- Piksel Pojok Kanan Bawah Memakai \textit{Asymmetric Zero-Padding} (kotak biru Gambar~\ref{fig:flow_7x6}):}
+    {\footnotesize
+    \[
+    \text{Patch}_{7,6}^{(R)} = \begin{bmatrix} 0{,}3 & 0 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,6}^{(G)} = \begin{bmatrix} 0{,}2 & 0 \\ 0 & 0 \end{bmatrix},\quad
+    \text{Patch}_{7,6}^{(B)} = \begin{bmatrix} 0{,}2 & 0 \\ 0 & 0 \end{bmatrix}.
+    \]
+    \begin{align*}
+    U_{7,6,1} &= \big[0{,}4(0{,}3) + 0{,}4(0) + 0{,}4(0) + 0{,}4(0)\big] \\
+              &\quad + \big[(-0{,}2)(0{,}2) + (-0{,}2)(0) + (-0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(-0{,}1)(0{,}2) + (-0{,}1)(0) + (-0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= 0{,}12 - 0{,}04 - 0{,}02 = \mathbf{0{,}06} \implies A_{7,6,1} = \mathbf{0{,}06}, \\
+    U_{7,6,2} &= \big[(-0{,}5)(0{,}3) + (0{,}5)(0) + (-0{,}5)(0) + (0{,}5)(0)\big] \\
+              &\quad + \big[(0{,}2)(0{,}2) + (-0{,}2)(0) + (0{,}2)(0) + (-0{,}2)(0)\big] \\
+              &\quad + \big[(0{,}1)(0{,}2) + (-0{,}1)(0) + (0{,}1)(0) + (-0{,}1)(0)\big] \\
+              &= -0{,}15 + 0{,}04 + 0{,}02 = \mathbf{-0{,}09} \xrightarrow{\text{ReLU}} A_{7,6,2} = \mathbf{0{,}00}.
+    \end{align*}
+    }
+\end{enumerate}
+
+\subsubsection*{5.3.2 Perhitungan Lengkap Seluruh \texorpdfstring{$42$}{42} Posisi (\texorpdfstring{$p_1$}{p1} s.d. \texorpdfstring{$p_{42}$}{p42})}
+Karena bobot $F^{(1)}$ dan $F^{(2)}$ seragam terhadap empat posisi dalam jendela $2\times 2$, seluruh perhitungan $42$ piksel dapat dituliskan secara eksak lewat jumlah jendela $S^{(d)}_{i,j}$ dan selisih kolom kanan--kiri $\Delta^{(d)}_{i,j}$ untuk $d \in \{R, G, B\}$:
+\begin{equation}
+\begin{aligned}
+    S^{(d)}_{i,j} &= \tilde{I}_{i,j,d} + \tilde{I}_{i,j+1,d} + \tilde{I}_{i+1,j,d} + \tilde{I}_{i+1,j+1,d}, &\quad
+    U_{i,j,1} &= 0{,}4\,S^{(R)}_{i,j} - 0{,}2\,S^{(G)}_{i,j} - 0{,}1\,S^{(B)}_{i,j}, \\
+    \Delta^{(d)}_{i,j} &= (\tilde{I}_{i,j+1,d} + \tilde{I}_{i+1,j+1,d}) - (\tilde{I}_{i,j,d} + \tilde{I}_{i+1,j,d}), &\quad
+    U_{i,j,2} &= 0{,}5\,\Delta^{(R)}_{i,j} - 0{,}2\,\Delta^{(G)}_{i,j} - 0{,}1\,\Delta^{(B)}_{i,j},
+\end{aligned}
+\end{equation}
+lalu $A_{i,j,c} = \max(0, U_{i,j,c})$. Rincian langkah demi langkah untuk seluruh $42$ piksel disajikan pada Tabel~\ref{tab:detail_42a} ($p_1$--$p_{18}$) dan Tabel~\ref{tab:detail_42b} ($p_{19}$--$p_{42}$):
+
+\begin{table}[H]
+\centering
+\caption{Rincian perhitungan lengkap Filter 1 ($U^{(1)}, A^{(1)}$) dan Filter 2 ($U^{(2)}, A^{(2)}$) untuk Baris 1--3 ($p_1$--$p_{18}$).}
+\label{tab:detail_42a}
+\resizebox{\textwidth}{!}{%
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+\textbf{Piksel} & $(i,j)$ & $(S_R;\;S_G;\;S_B)$ & \textbf{Hitung $U_{i,j,1}$} & $A_{i,j,1}$ & $(\Delta_R;\;\Delta_G;\;\Delta_B)$ & \textbf{Hitung $U_{i,j,2}$} & $A_{i,j,2}$ \\
+\midrule
+$\mathbf{p_{1}}$ & $(1,1)$ & $(1{,}4;\;1{,}0;\;0{,}9)$ & $0{,}56 - 0{,}20 - 0{,}09 = 0{,}27$ & $\mathbf{0{,}27}$ & $(-0{,}6;\;-0{,}2;\;-0{,}1)$ & $-0{,}30 + 0{,}04 + 0{,}01 = -0{,}25$ & $\mathbf{0{,}00}$ \\
+$p_{2}$ & $(1,2)$ & $(1{,}0;\;0{,}8;\;0{,}8)$ & $0{,}40 - 0{,}16 - 0{,}08 = 0{,}16$ & $0{,}16$ & $(0{,}2;\;0{,}0;\;0{,}0)$ & $0{,}10 + 0{,}00 + 0{,}00 = 0{,}10$ & $0{,}10$ \\
+$p_{3}$ & $(1,3)$ & $(1{,}2;\;0{,}8;\;0{,}8)$ & $0{,}48 - 0{,}16 - 0{,}08 = 0{,}24$ & $0{,}24$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{4}$ & $(1,4)$ & $(1{,}2;\;0{,}8;\;0{,}8)$ & $0{,}48 - 0{,}16 - 0{,}08 = 0{,}24$ & $0{,}24$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{5}$ & $(1,5)$ & $(1{,}2;\;0{,}8;\;0{,}8)$ & $0{,}48 - 0{,}16 - 0{,}08 = 0{,}24$ & $0{,}24$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{6}$ & $(1,6)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(-0{,}6;\;-0{,}4;\;-0{,}4)$ & $-0{,}30 + 0{,}08 + 0{,}04 = -0{,}18$ & $0{,}00$ \\
+$p_{7}$ & $(2,1)$ & $(0{,}8;\;0{,}8;\;0{,}8)$ & $0{,}32 - 0{,}16 - 0{,}08 = 0{,}08$ & $0{,}08$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{8}$ & $(2,2)$ & $(1{,}5;\;1{,}0;\;0{,}9)$ & $0{,}60 - 0{,}20 - 0{,}09 = 0{,}31$ & $0{,}31$ & $(0{,}7;\;0{,}2;\;0{,}1)$ & $0{,}35 - 0{,}04 - 0{,}01 = 0{,}30$ & $0{,}30$ \\
+$p_{9}$ & $(2,3)$ & $(2{,}3;\;1{,}3;\;1{,}0)$ & $0{,}92 - 0{,}26 - 0{,}10 = 0{,}56$ & $0{,}56$ & $(0{,}1;\;0{,}1;\;0{,}0)$ & $0{,}05 - 0{,}02 + 0{,}00 = 0{,}03$ & $0{,}03$ \\
+$p_{10}$ & $(2,4)$ & $(2{,}4;\;1{,}4;\;1{,}0)$ & $0{,}96 - 0{,}28 - 0{,}10 = 0{,}58$ & $0{,}58$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{11}$ & $(2,5)$ & $(1{,}8;\;1{,}1;\;0{,}9)$ & $0{,}72 - 0{,}22 - 0{,}09 = 0{,}41$ & $0{,}41$ & $(-0{,}6;\;-0{,}3;\;-0{,}1)$ & $-0{,}30 + 0{,}06 + 0{,}01 = -0{,}23$ & $0{,}00$ \\
+$p_{12}$ & $(2,6)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(-0{,}6;\;-0{,}4;\;-0{,}4)$ & $-0{,}30 + 0{,}08 + 0{,}04 = -0{,}18$ & $0{,}00$ \\
+$p_{13}$ & $(3,1)$ & $(0{,}8;\;0{,}8;\;0{,}8)$ & $0{,}32 - 0{,}16 - 0{,}08 = 0{,}08$ & $0{,}08$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{14}$ & $(3,2)$ & $(2{,}0;\;1{,}2;\;1{,}0)$ & $0{,}80 - 0{,}24 - 0{,}10 = 0{,}46$ & $0{,}46$ & $(1{,}2;\;0{,}4;\;0{,}2)$ & $0{,}60 - 0{,}08 - 0{,}02 = 0{,}50$ & $0{,}50$ \\
+$\mathbf{p_{15}}$ & $(3,3)$ & $(3{,}4;\;1{,}8;\;1{,}2)$ & $1{,}36 - 0{,}36 - 0{,}12 = 0{,}88$ & $\mathbf{0{,}88}$ & $(0{,}2;\;0{,}2;\;0{,}0)$ & $0{,}10 - 0{,}04 + 0{,}00 = 0{,}06$ & $\mathbf{0{,}06}$ \\
+$\mathbf{p_{16}}$ & $(3,4)$ & $(3{,}6;\;2{,}0;\;1{,}2)$ & $1{,}44 - 0{,}40 - 0{,}12 = 0{,}92$ & $\mathbf{0{,}92}$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $\mathbf{0{,}00}$ \\
+$\mathbf{p_{17}}$ & $(3,5)$ & $(2{,}4;\;1{,}4;\;1{,}0)$ & $0{,}96 - 0{,}28 - 0{,}10 = 0{,}58$ & $\mathbf{0{,}58}$ & $(-1{,}2;\;-0{,}6;\;-0{,}2)$ & $-0{,}60 + 0{,}12 + 0{,}02 = -0{,}46$ & $\mathbf{0{,}00}$ \\
+$p_{18}$ & $(3,6)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(-0{,}6;\;-0{,}4;\;-0{,}4)$ & $-0{,}30 + 0{,}08 + 0{,}04 = -0{,}18$ & $0{,}00$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Lanjutan rincian perhitungan lengkap Filter 1 ($U^{(1)}, A^{(1)}$) dan Filter 2 ($U^{(2)}, A^{(2)}$) untuk Baris 4--7 ($p_{19}$--$p_{42}$).}
+\label{tab:detail_42b}
+\resizebox{\textwidth}{!}{%
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+\textbf{Piksel} & $(i,j)$ & $(S_R;\;S_G;\;S_B)$ & \textbf{Hitung $U_{i,j,1}$} & $A_{i,j,1}$ & $(\Delta_R;\;\Delta_G;\;\Delta_B)$ & \textbf{Hitung $U_{i,j,2}$} & $A_{i,j,2}$ \\
+\midrule
+$p_{19}$ & $(4,1)$ & $(0{,}8;\;0{,}8;\;0{,}8)$ & $0{,}32 - 0{,}16 - 0{,}08 = 0{,}08$ & $0{,}08$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{20}$ & $(4,2)$ & $(2{,}0;\;1{,}2;\;1{,}0)$ & $0{,}80 - 0{,}24 - 0{,}10 = 0{,}46$ & $0{,}46$ & $(1{,}2;\;0{,}4;\;0{,}2)$ & $0{,}60 - 0{,}08 - 0{,}02 = 0{,}50$ & $0{,}50$ \\
+$\mathbf{p_{21}}$ & $(4,3)$ & $(3{,}4;\;1{,}8;\;1{,}2)$ & $1{,}36 - 0{,}36 - 0{,}12 = 0{,}88$ & $\mathbf{0{,}88}$ & $(0{,}2;\;0{,}2;\;0{,}0)$ & $0{,}10 - 0{,}04 + 0{,}00 = 0{,}06$ & $\mathbf{0{,}06}$ \\
+$\mathbf{p_{22}}$ & $(4,4)$ & $(3{,}6;\;2{,}0;\;1{,}2)$ & $1{,}44 - 0{,}40 - 0{,}12 = 0{,}92$ & $\mathbf{0{,}92}$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $\mathbf{0{,}00}$ \\
+$\mathbf{p_{23}}$ & $(4,5)$ & $(2{,}4;\;1{,}4;\;1{,}0)$ & $0{,}96 - 0{,}28 - 0{,}10 = 0{,}58$ & $\mathbf{0{,}58}$ & $(-1{,}2;\;-0{,}6;\;-0{,}2)$ & $-0{,}60 + 0{,}12 + 0{,}02 = -0{,}46$ & $\mathbf{0{,}00}$ \\
+$p_{24}$ & $(4,6)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(-0{,}6;\;-0{,}4;\;-0{,}4)$ & $-0{,}30 + 0{,}08 + 0{,}04 = -0{,}18$ & $0{,}00$ \\
+$p_{25}$ & $(5,1)$ & $(0{,}8;\;0{,}8;\;0{,}8)$ & $0{,}32 - 0{,}16 - 0{,}08 = 0{,}08$ & $0{,}08$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{26}$ & $(5,2)$ & $(1{,}5;\;1{,}0;\;0{,}9)$ & $0{,}60 - 0{,}20 - 0{,}09 = 0{,}31$ & $0{,}31$ & $(0{,}7;\;0{,}2;\;0{,}1)$ & $0{,}35 - 0{,}04 - 0{,}01 = 0{,}30$ & $0{,}30$ \\
+$\mathbf{p_{27}}$ & $(5,3)$ & $(2{,}3;\;1{,}3;\;1{,}0)$ & $0{,}92 - 0{,}26 - 0{,}10 = 0{,}56$ & $\mathbf{0{,}56}$ & $(0{,}1;\;0{,}1;\;0{,}0)$ & $0{,}05 - 0{,}02 + 0{,}00 = 0{,}03$ & $\mathbf{0{,}03}$ \\
+$\mathbf{p_{28}}$ & $(5,4)$ & $(2{,}4;\;1{,}4;\;1{,}0)$ & $0{,}96 - 0{,}28 - 0{,}10 = 0{,}58$ & $\mathbf{0{,}58}$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $\mathbf{0{,}00}$ \\
+$\mathbf{p_{29}}$ & $(5,5)$ & $(1{,}8;\;1{,}1;\;0{,}9)$ & $0{,}72 - 0{,}22 - 0{,}09 = 0{,}41$ & $\mathbf{0{,}41}$ & $(-0{,}6;\;-0{,}3;\;-0{,}1)$ & $-0{,}30 + 0{,}06 + 0{,}01 = -0{,}23$ & $\mathbf{0{,}00}$ \\
+$p_{30}$ & $(5,6)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(-0{,}6;\;-0{,}4;\;-0{,}4)$ & $-0{,}30 + 0{,}08 + 0{,}04 = -0{,}18$ & $0{,}00$ \\
+$p_{31}$ & $(6,1)$ & $(0{,}8;\;0{,}8;\;0{,}8)$ & $0{,}32 - 0{,}16 - 0{,}08 = 0{,}08$ & $0{,}08$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{32}$ & $(6,2)$ & $(1{,}0;\;0{,}8;\;0{,}8)$ & $0{,}40 - 0{,}16 - 0{,}08 = 0{,}16$ & $0{,}16$ & $(0{,}2;\;0{,}0;\;0{,}0)$ & $0{,}10 + 0{,}00 + 0{,}00 = 0{,}10$ & $0{,}10$ \\
+$p_{33}$ & $(6,3)$ & $(1{,}2;\;0{,}8;\;0{,}8)$ & $0{,}48 - 0{,}16 - 0{,}08 = 0{,}24$ & $0{,}24$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{34}$ & $(6,4)$ & $(1{,}2;\;0{,}8;\;0{,}8)$ & $0{,}48 - 0{,}16 - 0{,}08 = 0{,}24$ & $0{,}24$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{35}$ & $(6,5)$ & $(1{,}2;\;0{,}8;\;0{,}8)$ & $0{,}48 - 0{,}16 - 0{,}08 = 0{,}24$ & $0{,}24$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{36}$ & $(6,6)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(-0{,}6;\;-0{,}4;\;-0{,}4)$ & $-0{,}30 + 0{,}08 + 0{,}04 = -0{,}18$ & $0{,}00$ \\
+$p_{37}$ & $(7,1)$ & $(0{,}4;\;0{,}4;\;0{,}4)$ & $0{,}16 - 0{,}08 - 0{,}04 = 0{,}04$ & $0{,}04$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{38}$ & $(7,2)$ & $(0{,}5;\;0{,}4;\;0{,}4)$ & $0{,}20 - 0{,}08 - 0{,}04 = 0{,}08$ & $0{,}08$ & $(0{,}1;\;0{,}0;\;0{,}0)$ & $0{,}05 + 0{,}00 + 0{,}00 = 0{,}05$ & $0{,}05$ \\
+$p_{39}$ & $(7,3)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{40}$ & $(7,4)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{41}$ & $(7,5)$ & $(0{,}6;\;0{,}4;\;0{,}4)$ & $0{,}24 - 0{,}08 - 0{,}04 = 0{,}12$ & $0{,}12$ & $(0{,}0;\;0{,}0;\;0{,}0)$ & $0{,}00 + 0{,}00 + 0{,}00 = 0{,}00$ & $0{,}00$ \\
+$p_{42}$ & $(7,6)$ & $(0{,}3;\;0{,}2;\;0{,}2)$ & $0{,}12 - 0{,}04 - 0{,}02 = 0{,}06$ & $0{,}06$ & $(-0{,}3;\;-0{,}2;\;-0{,}2)$ & $-0{,}15 + 0{,}04 + 0{,}02 = -0{,}09$ & $0{,}00$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Matriks Lengkap \texorpdfstring{$U^{(1)}, U^{(2)}, A^{(1)}, A^{(2)}$}{U1, U2, A1, A2} dan Matriks Akhir \texorpdfstring{$X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$}{X\_CNN (42x2)}}
+Setelah menghitung seluruh $7 \times 6 = 42$ posisi ($12$ elemen negatif pada $U^{(2)}$ dipotong oleh ReLU menjadi $0{,}00$), diperoleh matriks lengkap pra-aktivasi dan pasca-aktivasi:
+{\footnotesize\setlength{\arraycolsep}{3.0pt}
+\begin{align}
+U^{(1)} &= \begin{bmatrix}
+    0{,}27 & 0{,}16 & 0{,}24 & 0{,}24 & 0{,}24 & 0{,}12 \\
+    0{,}08 & 0{,}31 & 0{,}56 & 0{,}58 & 0{,}41 & 0{,}12 \\
+    0{,}08 & 0{,}46 & 0{,}88 & 0{,}92 & 0{,}58 & 0{,}12 \\
+    0{,}08 & 0{,}46 & 0{,}88 & 0{,}92 & 0{,}58 & 0{,}12 \\
+    0{,}08 & 0{,}31 & 0{,}56 & 0{,}58 & 0{,}41 & 0{,}12 \\
+    0{,}08 & 0{,}16 & 0{,}24 & 0{,}24 & 0{,}24 & 0{,}12 \\
+    0{,}04 & 0{,}08 & 0{,}12 & 0{,}12 & 0{,}12 & 0{,}06
+\end{bmatrix}, &
+U^{(2)} &= \begin{bmatrix}
+    -0{,}25 & 0{,}10 & 0{,}00 & 0{,}00 & 0{,}00 & -0{,}18 \\
+    0{,}00 & 0{,}30 & 0{,}03 & 0{,}00 & -0{,}23 & -0{,}18 \\
+    0{,}00 & 0{,}50 & 0{,}06 & 0{,}00 & -0{,}46 & -0{,}18 \\
+    0{,}00 & 0{,}50 & 0{,}06 & 0{,}00 & -0{,}46 & -0{,}18 \\
+    0{,}00 & 0{,}30 & 0{,}03 & 0{,}00 & -0{,}23 & -0{,}18 \\
+    0{,}00 & 0{,}10 & 0{,}00 & 0{,}00 & 0{,}00 & -0{,}18 \\
+    0{,}00 & 0{,}05 & 0{,}00 & 0{,}00 & 0{,}00 & -0{,}09
+\end{bmatrix}, \\[0.45em]
+A^{(1)} &= \text{ReLU}\!\left(U^{(1)}\right) = U^{(1)}, &
+A^{(2)} &= \text{ReLU}\!\left(U^{(2)}\right) = \begin{bmatrix}
+    0{,}00 & 0{,}10 & 0{,}00 & 0{,}00 & 0{,}00 & 0{,}00 \\
+    0{,}00 & 0{,}30 & 0{,}03 & 0{,}00 & 0{,}00 & 0{,}00 \\
+    0{,}00 & 0{,}50 & 0{,}06 & 0{,}00 & 0{,}00 & 0{,}00 \\
+    0{,}00 & 0{,}50 & 0{,}06 & 0{,}00 & 0{,}00 & 0{,}00 \\
+    0{,}00 & 0{,}30 & 0{,}03 & 0{,}00 & 0{,}00 & 0{,}00 \\
+    0{,}00 & 0{,}10 & 0{,}00 & 0{,}00 & 0{,}00 & 0{,}00 \\
+    0{,}00 & 0{,}05 & 0{,}00 & 0{,}00 & 0{,}00 & 0{,}00
+\end{bmatrix}.
+\end{align}
+}
+
+\noindent Selanjutnya dilakukan \textit{spatial reshape} baris-demi-baris dengan pemetaan indeks $r = (i-1)\cdot 6 + j$ (Baris~1 $(1,1)\dots(1,6) \mapsto p_1\dots p_6$, Baris~2 $\mapsto p_7\dots p_{12}$, \dots, Baris~7 $(7,1)\dots(7,6) \mapsto p_{37}\dots p_{42}$) sehingga terbentuk matriks input DNN $X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$ beserta vektor target $\mathbf{y} \in \{0,1\}^{42 \times 1}$ (Tabel~\ref{tab:xcnn_42x2}):
+
+\begin{table}[H]
+\centering
+\caption{Matriks lengkap $X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$ dan vektor target $\mathbf{y}$ untuk ke-$42$ piksel citra $7 \times 6$ (disajikan lengkap dalam 2 sisi: $p_1$--$p_{21}$ dan $p_{22}$--$p_{42}$).}
+\label{tab:xcnn_42x2}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}cccccc|cccccc@{}}
+\toprule
+\textbf{Piksel} & $(i,j)$ & $y_r$ & $X_{\text{CNN}}[r,1]$ & $X_{\text{CNN}}[r,2]$ & \textbf{Kelas} &
+\textbf{Piksel} & $(i,j)$ & $y_r$ & $X_{\text{CNN}}[r,1]$ & $X_{\text{CNN}}[r,2]$ & \textbf{Kelas} \\
+\midrule
+$\mathbf{p_{1}}$ & $(1,1)$ & $0$ & $\mathbf{0{,}27}$ & $\mathbf{0{,}00}$ & BG (distr.) &
+$\mathbf{p_{22}}$ & $(4,4)$ & $1$ & $\mathbf{0{,}92}$ & $\mathbf{0{,}00}$ & Objek \\
+$p_{2}$ & $(1,2)$ & $0$ & $0{,}16$ & $0{,}10$ & BG &
+$\mathbf{p_{23}}$ & $(4,5)$ & $1$ & $\mathbf{0{,}58}$ & $\mathbf{0{,}00}$ & Objek \\
+$p_{3}$ & $(1,3)$ & $0$ & $0{,}24$ & $0{,}00$ & BG &
+$p_{24}$ & $(4,6)$ & $0$ & $0{,}12$ & $0{,}00$ & BG \\
+$p_{4}$ & $(1,4)$ & $0$ & $0{,}24$ & $0{,}00$ & BG &
+$p_{25}$ & $(5,1)$ & $0$ & $0{,}08$ & $0{,}00$ & BG \\
+$p_{5}$ & $(1,5)$ & $0$ & $0{,}24$ & $0{,}00$ & BG &
+$p_{26}$ & $(5,2)$ & $0$ & $0{,}31$ & $0{,}30$ & BG \\
+$p_{6}$ & $(1,6)$ & $0$ & $0{,}12$ & $0{,}00$ & BG &
+$\mathbf{p_{27}}$ & $(5,3)$ & $1$ & $\mathbf{0{,}56}$ & $\mathbf{0{,}03}$ & Objek \\
+$p_{7}$ & $(2,1)$ & $0$ & $0{,}08$ & $0{,}00$ & BG &
+$\mathbf{p_{28}}$ & $(5,4)$ & $1$ & $\mathbf{0{,}58}$ & $\mathbf{0{,}00}$ & Objek \\
+$p_{8}$ & $(2,2)$ & $0$ & $0{,}31$ & $0{,}30$ & BG &
+$\mathbf{p_{29}}$ & $(5,5)$ & $1$ & $\mathbf{0{,}41}$ & $\mathbf{0{,}00}$ & Objek \\
+$p_{9}$ & $(2,3)$ & $0$ & $0{,}56$ & $0{,}03$ & BG &
+$p_{30}$ & $(5,6)$ & $0$ & $0{,}12$ & $0{,}00$ & BG \\
+$p_{10}$ & $(2,4)$ & $0$ & $0{,}58$ & $0{,}00$ & BG &
+$p_{31}$ & $(6,1)$ & $0$ & $0{,}08$ & $0{,}00$ & BG \\
+$p_{11}$ & $(2,5)$ & $0$ & $0{,}41$ & $0{,}00$ & BG &
+$p_{32}$ & $(6,2)$ & $0$ & $0{,}16$ & $0{,}10$ & BG \\
+$p_{12}$ & $(2,6)$ & $0$ & $0{,}12$ & $0{,}00$ & BG &
+$p_{33}$ & $(6,3)$ & $0$ & $0{,}24$ & $0{,}00$ & BG \\
+$p_{13}$ & $(3,1)$ & $0$ & $0{,}08$ & $0{,}00$ & BG &
+$p_{34}$ & $(6,4)$ & $0$ & $0{,}24$ & $0{,}00$ & BG \\
+$p_{14}$ & $(3,2)$ & $0$ & $0{,}46$ & $0{,}50$ & BG &
+$p_{35}$ & $(6,5)$ & $0$ & $0{,}24$ & $0{,}00$ & BG \\
+$\mathbf{p_{15}}$ & $(3,3)$ & $1$ & $\mathbf{0{,}88}$ & $\mathbf{0{,}06}$ & Objek &
+$p_{36}$ & $(6,6)$ & $0$ & $0{,}12$ & $0{,}00$ & BG \\
+$\mathbf{p_{16}}$ & $(3,4)$ & $1$ & $\mathbf{0{,}92}$ & $\mathbf{0{,}00}$ & Objek &
+$p_{37}$ & $(7,1)$ & $0$ & $0{,}04$ & $0{,}00$ & BG \\
+$\mathbf{p_{17}}$ & $(3,5)$ & $1$ & $\mathbf{0{,}58}$ & $\mathbf{0{,}00}$ & Objek &
+$p_{38}$ & $(7,2)$ & $0$ & $0{,}08$ & $0{,}05$ & BG \\
+$p_{18}$ & $(3,6)$ & $0$ & $0{,}12$ & $0{,}00$ & BG &
+$p_{39}$ & $(7,3)$ & $0$ & $0{,}12$ & $0{,}00$ & BG \\
+$p_{19}$ & $(4,1)$ & $0$ & $0{,}08$ & $0{,}00$ & BG &
+$p_{40}$ & $(7,4)$ & $0$ & $0{,}12$ & $0{,}00$ & BG \\
+$p_{20}$ & $(4,2)$ & $0$ & $0{,}46$ & $0{,}50$ & BG &
+$p_{41}$ & $(7,5)$ & $0$ & $0{,}12$ & $0{,}00$ & BG \\
+$\mathbf{p_{21}}$ & $(4,3)$ & $1$ & $\mathbf{0{,}88}$ & $\mathbf{0{,}06}$ & Objek &
+$p_{42}$ & $(7,6)$ & $0$ & $0{,}06$ & $0{,}00$ & BG \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{mathbox}
+\noindent\textbf{Kesimpulan Contoh $7 \times 6$ dengan Kernel $2 \times 2$:}
+Meski piksel \textit{background} $p_1 = (1,1)$ memiliki warna RGB identik dengan tepi objek $p_{21} = (4,3)$ yaitu $[0{,}8;\; 0{,}4;\; 0{,}3]$, setelah konvolusi $2 \times 2$ + ReLU keduanya menjadi terpisah jelas: $\mathbf{x}_{\text{CNN}}(p_1) = [0{,}27;\; 0{,}00]$ versus $\mathbf{x}_{\text{CNN}}(p_{21}) = [0{,}88;\; 0{,}06]$. Matriks $X_{\text{CNN}} \in \mathbb{R}^{42 \times 2}$ ini selanjutnya siap diproses sebagai $42$ baris data input ke model DNN bobot berdistribusi Gaussian dengan $n_0 = 2$.
+\end{mathbox}
+
+\end{document}

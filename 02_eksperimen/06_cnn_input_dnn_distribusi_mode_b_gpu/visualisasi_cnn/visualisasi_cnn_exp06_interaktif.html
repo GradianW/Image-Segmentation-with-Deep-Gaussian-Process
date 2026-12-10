@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualisasi Interaktif CNN + Gaussian-Weight DNN (Eksperimen 06 — Mode B)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --teal: #0f766e;
+      --teal-soft: #ccfbf1;
+      --blue: #1d4ed8;
+      --blue-soft: #dbeafe;
+      --indigo: #4338ca;
+      --indigo-soft: #e0e7ff;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --rose: #be123c;
+      --rose-soft: #ffe4e6;
+      --mono: "Consolas", "Courier New", monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+      color: var(--text);
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .b-blue { background: var(--blue-soft); color: var(--blue); border-color: #93c5fd; }
+    .b-indigo { background: var(--indigo-soft); color: var(--indigo); border-color: #a5b4fc; }
+    .b-teal { background: var(--teal-soft); color: var(--teal); border-color: #5eead4; }
+    .b-rose { background: var(--rose-soft); color: var(--rose); border-color: #fda4af; }
+
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.12rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      gap: 3px;
+    }
+
+    button.ctrl-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button.ctrl-btn:hover { color: var(--text); background: #e2e8f0; }
+    button.ctrl-btn.active {
+      background: #ffffff;
+      color: var(--blue);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+    button.ctrl-btn.active-rose {
+      background: #ffffff;
+      color: var(--rose);
+      box-shadow: 0 1px 4px rgba(190, 18, 60, 0.15);
+    }
+
+    /* Pipeline SVG */
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    svg#pipelineSvg {
+      display: block;
+      width: 100%;
+      min-width: 1040px;
+      height: auto;
+    }
+
+    .node-group { cursor: pointer; }
+    .node-group rect.card-bg { transition: all 0.18s ease; }
+    .node-group:hover rect.card-bg { filter: brightness(0.97); stroke-width: 2.5px; }
+    .node-group.selected rect.card-bg { stroke-width: 3px; }
+
+    @keyframes dashMoveFwd {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes dashMoveBwd {
+      to { stroke-dashoffset: 24; }
+    }
+    .flow-fwd {
+      stroke-dasharray: 8 4;
+      animation: dashMoveFwd 0.9s linear infinite;
+    }
+    .flow-bwd {
+      stroke-dasharray: 8 4;
+      animation: dashMoveBwd 0.9s linear infinite;
+    }
+    .hidden-flow { opacity: 0.12; animation: none !important; }
+
+    /* Inspector Panel */
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 960px) {
+      .inspector-grid { grid-template-columns: 1fr; }
+    }
+
+    .insp-box {
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .insp-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .kv-item {
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .kv-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kv-val { font-size: 0.88rem; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+
+    .formula-block {
+      background: #ffffff;
+      border-left: 3.5px solid var(--blue);
+      border-radius: 6px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+    .formula-block.bwd { border-left-color: var(--rose); }
+    .formula-block strong { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 2px; }
+
+    pre.code-box {
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 0.80rem;
+      line-height: 1.48;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Receptive Field Grid */
+    .rf-layout {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 1020px) {
+      .rf-layout { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .rf-layout { grid-template-columns: 1fr; }
+    }
+
+    .rf-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .rf-panel h3 {
+      margin: 0 0 4px;
+      font-size: 0.92rem;
+    }
+    .rf-panel p {
+      margin: 0 0 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .rf-grid {
+      display: grid;
+      gap: 2px;
+      margin: 0 auto;
+      width: fit-content;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 6px;
+      user-select: none;
+    }
+
+    .rf-cell {
+      width: 16px;
+      height: 16px;
+      border-radius: 2px;
+      background: #ffffff;
+      transition: background 0.1s ease, transform 0.1s ease;
+    }
+    .rf-cell.clickable { cursor: pointer; }
+    .rf-cell.clickable:hover { outline: 2px solid #0f172a; z-index: 2; }
+    .rf-cell.rf-rgb { background: #5eead4; }
+    .rf-cell.rf-a1 { background: #93c5fd; }
+    .rf-cell.rf-a2 { background: #a5b4fc; }
+    .rf-cell.rf-target { background: #be123c; box-shadow: 0 0 0 1px #881337; }
+    .rf-cell.rf-center { background: #0f766e; }
+
+    .rf-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #f1f5f9;
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 10px 14px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+    }
+
+    /* Param & Training Summary */
+    .summary-two-col {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .summary-two-col { grid-template-columns: 1fr; }
+    }
+
+    .bar-row {
+      margin-bottom: 10px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .bar-track {
+      height: 14px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .compare-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 600px) {
+      .compare-box { grid-template-columns: 1fr; }
+    }
+    .mode-card {
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.84rem;
+    }
+    .mode-card h4 { margin: 0 0 6px; font-size: 0.9rem; }
+    .mode-card ul { margin: 0; padding-left: 18px; }
+    .mode-card li { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Visualisasi Interaktif Bagian CNN &mdash; Eksperimen 06 (Mode B: <em>End-to-End</em>)</h1>
+      <p>
+        Alur persis dari notebook <code>01_oxford_pet_cnn_dnn_mode_b_wmse_gpu.ipynb</code> dan
+        <code>02_kvasir_cnn_dnn_mode_b_wmse_gpu.ipynb</code>:
+        <strong>3 Lapis CNN 3&times;3 + ReLU</strong> mengekstrak fitur spasial 16-D per piksel, lalu dihubungkan ke
+        <strong>Gaussian-Weight DNN (16 &rarr; 16 &rarr; 8 &rarr; 1)</strong> tanpa <code>autograd</code>.
+      </p>
+      <div class="badge-row">
+        <span class="badge b-blue">CNN: 3 Lapis Conv2D 3&times;3 (5.088 param)</span>
+        <span class="badge b-indigo">DNN Bobot Gaussian: 16&rarr;16&rarr;8&rarr;1 (1.337 param)</span>
+        <span class="badge b-teal">Manual Backprop (torch.no_grad) &bull; Galat 3.47e-18</span>
+        <span class="badge b-rose">Full-Batch GD (lr=0.05) &bull; Loss WMSE</span>
+      </div>
+    </header>
+
+    <!-- BAGIAN A: PIPELINE ARSITEKTUR & INSPEKTOR -->
+    <section class="section-card">
+      <div class="section-head">
+        <h2>1. Peta Arsitektur CNN + DNN (Klik Blok untuk Melihat Kode &amp; Persamaan)</h2>
+        <div class="controls">
+          <div class="btn-group" aria-label="Pilih Dataset">
+            <button class="ctrl-btn active" id="dsOxfordBtn" onclick="setDataset('oxford')">Oxford-IIIT Pet (512&times;512)</button>
+            <button class="ctrl-btn" id="dsKvasirBtn" onclick="setDataset('kvasir')">Kvasir-SEG (622&times;530)</button>
+          </div>
+          <div class="btn-group" aria-label="Mode Aliran">
+            <button class="ctrl-btn active" id="modeBothBtn" onclick="setFlowMode('both')">Forward + Backprop</button>
+            <button class="ctrl-btn" id="modeFwdBtn" onclick="setFlowMode('fwd')">Forward Saja</button>
+            <button class="ctrl-btn" id="modeBwdBtn" onclick="setFlowMode('bwd')">Manual Backprop</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="pipelineSvg" viewBox="0 0 1160 315">
+          <defs>
+            <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+            </marker>
+            <marker id="arrowRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c"/>
+            </marker>
+          </defs>
+
+          <!-- Background group boxes -->
+          <rect x="165" y="12" width="485" height="196" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="407" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">CNN Front-End (From Scratch, Deterministik, He Init &bull; 5.088 Parameter)</text>
+
+          <rect x="815" y="12" width="185" height="196" rx="12" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="907" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="#4338ca">Model Utama (1.337 Param)</text>
+
+          <!-- Forward arrows -->
+          <path id="fwd-0" class="flow-fwd" d="M 142 115 L 176 115" stroke="#1d4ed8" stroke-width="2.4" fill="none" marker-end="url(#arrowBlue)"/>
+          <path id="fwd-1" class="flow-fwd" d="M 322 115 L 338 115" stroke="#1d4ed8" stroke-width="2.4" fill="none" marker-end="url(#arrowBlue)"/>
+          <path id="fwd-2" class="flow-fwd" d="M 484 115 L 500 115" stroke="#1d4ed8" stroke-width="2.4" fill="none" marker-end="url(#arrowBlue)"/>
+          <path id="fwd-3" class="flow-fwd" d="M 644 115 L 668 115" stroke="#1d4ed8" stroke-width="2.4" fill="none" marker-end="url(#arrowBlue)"/>
+          <path id="fwd-4" class="flow-fwd" d="M 796 115 L 822 115" stroke="#1d4ed8" stroke-width="2.4" fill="none" marker-end="url(#arrowBlue)"/>
+          <path id="fwd-5" class="flow-fwd" d="M 992 115 L 1018 115" stroke="#1d4ed8" stroke-width="2.4" fill="none" marker-end="url(#arrowBlue)"/>
+
+          <!-- Backward arrows (Mode B) -->
+          <path id="bwd-5" class="flow-bwd" d="M 1082 190 L 1082 248 L 930 248 L 930 198" stroke="#be123c" stroke-width="2.2" fill="none" marker-end="url(#arrowRose)"/>
+          <text id="bwd-lbl-5" x="1006" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c">&delta;H4 = Wt * (P - Y) * P(1 - P)</text>
+
+          <path id="bwd-4" class="flow-bwd" d="M 885 190 L 885 248 L 748 248 L 748 198" stroke="#be123c" stroke-width="2.2" fill="none" marker-end="url(#arrowRose)"/>
+          <text id="bwd-lbl-4" x="816" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c">dX_cnn = dH1 @ W1^T</text>
+
+          <path id="bwd-3" class="flow-bwd" d="M 716 190 L 716 248 L 586 248 L 586 198" stroke="#be123c" stroke-width="2.2" fill="none" marker-end="url(#arrowRose)"/>
+          <text id="bwd-lbl-3" x="651" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c">dA3 (reshape+permute)</text>
+
+          <path id="bwd-2" class="flow-bwd" d="M 556 190 L 556 248 L 424 248 L 424 198" stroke="#be123c" stroke-width="2.2" fill="none" marker-end="url(#arrowRose)"/>
+          <text id="bwd-lbl-2" x="490" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c">dA2 (conv2d_input)</text>
+
+          <path id="bwd-1" class="flow-bwd" d="M 396 190 L 396 248 L 264 248 L 264 198" stroke="#be123c" stroke-width="2.2" fill="none" marker-end="url(#arrowRose)"/>
+          <text id="bwd-lbl-1" x="330" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c">dA1 (conv2d_input)</text>
+
+          <!-- Bottom full-batch label -->
+          <rect x="176" y="278" width="840" height="28" rx="6" fill="#fff1f2" stroke="#fda4af"/>
+          <text x="596" y="296" text-anchor="middle" font-size="11.5" font-weight="600" fill="#be123c">
+            Mode B: Akumulasi gradien seluruh chunk di float64 &rarr; Update serentak 1&times;/epoch (CNN F1..F3 + DNN M, &Sigma;, b) dengan Full-Batch GD (lr = 0.05)
+          </text>
+
+          <!-- Nodes -->
+          <g class="node-group" id="node-rgb" onclick="selectNode('rgb')">
+            <rect class="card-bg" x="14" y="45" width="128" height="145" rx="9" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+            <text x="78" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">Input RGB</text>
+            <text x="78" y="88" text-anchor="middle" font-size="11" fill="#334155">X_img_c / 255</text>
+            <text id="shape-rgb" x="78" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">(16, 3, 512, 512)</text>
+            <text x="78" y="140" text-anchor="middle" font-size="10.5" fill="#475569">0 param</text>
+            <text x="78" y="172" text-anchor="middle" font-size="10" fill="#0f766e">[Klik untuk detail]</text>
+          </g>
+
+          <g class="node-group selected" id="node-conv1" onclick="selectNode('conv1')">
+            <rect class="card-bg" x="178" y="45" width="144" height="145" rx="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+            <text x="250" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">Conv1 + ReLU</text>
+            <text x="250" y="88" text-anchor="middle" font-size="11" fill="#334155">F1: (16, 3, 3, 3)</text>
+            <text id="shape-conv1" x="250" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">(16, 16, 512, 512)</text>
+            <text x="250" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">448 param &bull; RF 3&times;3</text>
+            <text x="250" y="172" text-anchor="middle" font-size="10" fill="#475569">He Init &radic;(2/27)</text>
+          </g>
+
+          <g class="node-group" id="node-conv2" onclick="selectNode('conv2')">
+            <rect class="card-bg" x="340" y="45" width="144" height="145" rx="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.8"/>
+            <text x="412" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">Conv2 + ReLU</text>
+            <text x="412" y="88" text-anchor="middle" font-size="11" fill="#334155">F2: (16, 16, 3, 3)</text>
+            <text id="shape-conv2" x="412" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">(16, 16, 512, 512)</text>
+            <text x="412" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">2.320 param &bull; RF 5&times;5</text>
+            <text x="412" y="172" text-anchor="middle" font-size="10" fill="#475569">He Init &radic;(2/144)</text>
+          </g>
+
+          <g class="node-group" id="node-conv3" onclick="selectNode('conv3')">
+            <rect class="card-bg" x="502" y="45" width="144" height="145" rx="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.8"/>
+            <text x="574" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">Conv3 + ReLU</text>
+            <text x="574" y="88" text-anchor="middle" font-size="11" fill="#334155">F3: (16, 16, 3, 3)</text>
+            <text id="shape-conv3" x="574" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">(16, 16, 512, 512)</text>
+            <text x="574" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">2.320 param &bull; RF 7&times;7</text>
+            <text x="574" y="172" text-anchor="middle" font-size="10" fill="#475569">He Init &radic;(2/144)</text>
+          </g>
+
+          <g class="node-group" id="node-bridge" onclick="selectNode('bridge')">
+            <rect class="card-bg" x="670" y="45" width="126" height="145" rx="9" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+            <text x="733" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b45309">Bridge</text>
+            <text x="733" y="88" text-anchor="middle" font-size="11" fill="#334155">permute+reshape</text>
+            <text id="shape-bridge" x="733" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">(4.194.304, 16)</text>
+            <text x="733" y="140" text-anchor="middle" font-size="10.5" fill="#b45309">0 param</text>
+            <text x="733" y="172" text-anchor="middle" font-size="10" fill="#475569">16 fitur / piksel</text>
+          </g>
+
+          <g class="node-group" id="node-dnn" onclick="selectNode('dnn')">
+            <rect class="card-bg" x="824" y="45" width="168" height="145" rx="9" fill="#ffffff" stroke="#4338ca" stroke-width="1.8"/>
+            <text x="908" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338ca">Gaussian DNN</text>
+            <text x="908" y="88" text-anchor="middle" font-size="11" fill="#334155">16 &rarr; 16 &rarr; 8 &rarr; 1</text>
+            <text id="shape-dnn" x="908" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">(4.194.304, 1)</text>
+            <text x="908" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4338ca">1.337 param (M,&Sigma;,b)</text>
+            <text x="908" y="172" text-anchor="middle" font-size="10" fill="#475569">W = M + &Sigma; &odot; Z</text>
+          </g>
+
+          <g class="node-group" id="node-loss" onclick="selectNode('loss')">
+            <rect class="card-bg" x="1020" y="45" width="126" height="145" rx="9" fill="#fff1f2" stroke="#be123c" stroke-width="1.8"/>
+            <text x="1083" y="69" text-anchor="middle" font-size="12.5" font-weight="700" fill="#be123c">WMSE Loss</text>
+            <text x="1083" y="88" text-anchor="middle" font-size="11" fill="#334155">Weighted MSE</text>
+            <text x="1083" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" font-weight="700" fill="#0f172a">skalar fp64</text>
+            <text id="weight-ratio" x="1083" y="140" text-anchor="middle" font-size="10.5" fill="#be123c">w_pos/w_neg=1.46x</text>
+            <text x="1083" y="172" text-anchor="middle" font-size="10" fill="#475569">P_c vs Y_c</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Detail Inspector -->
+      <div class="inspector-grid">
+        <div class="insp-box">
+          <div class="insp-title">
+            <span id="inspTitle">CNN Conv1 + ReLU</span>
+            <span class="badge b-blue" id="inspBadge">448 Parameter</span>
+          </div>
+          <div class="kv-grid">
+            <div class="kv-item">
+              <div class="kv-label">Tensor Masuk &rarr; Keluar</div>
+              <div class="kv-val" id="inspShape">(16, 3, 512, 512) &rarr; (16, 16, 512, 512)</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-label">Inisialisasi &amp; Receptive Field</div>
+              <div class="kv-val" id="inspInit">He &radic;(2/27) &bull; RF 3&times;3</div>
+            </div>
+          </div>
+          <div class="formula-block">
+            <strong>Persamaan Forward Pass</strong>
+            <span id="inspFwd">U1 = Conv2D(X_img, F1, pad=1) + b_c1; A1 = ReLU(U1)</span>
+          </div>
+          <div class="formula-block bwd">
+            <strong>Persamaan Manual Backpropagation (Mode B)</strong>
+            <span id="inspBwd">dU1 = dA1 &odot; 1(U1 &gt; 0); dF1 += conv2d_weight(X_img, dU1); db_c1 += sum(dU1)</span>
+          </div>
+        </div>
+        <div class="insp-box">
+          <div class="insp-title">
+            <span>Potongan Kode Aktual di Notebook Eksperimen 06</span>
+            <span style="font-size:0.78rem; color:var(--muted);">Bagian 2 (dalam <code>with torch.no_grad():</code>)</span>
+          </div>
+          <pre class="code-box" id="inspCode"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAGIAN B: SIMULATOR RECEPTIVE FIELD 7x7 vs DILATED -->
+    <section class="section-card">
+      <div class="section-head">
+        <h2>2. Simulator <em>Receptive Field</em> Spasial CNN (Arahkan / Klik Sel di Grid <code>A3</code>)</h2>
+        <div class="controls">
+          <div class="btn-group">
+            <button class="ctrl-btn active" id="rfStdBtn" onclick="setDilationMode('std')">Notebook Saat Ini: dilation=(1,1,1) &rarr; RF 7&times;7</button>
+            <button class="ctrl-btn" id="rfDilBtn" onclick="setDilationMode('dilated')">Perbandingan Dilated: dilation=(1,2,4) &rarr; RF 15&times;15</button>
+          </div>
+        </div>
+      </div>
+
+      <p style="margin:0 0 8px; font-size:0.88rem; color:var(--muted);">
+        Klik atau gerakkan kursor di grid <strong>Layer 3 (<code>A3</code>)</strong> sebelah kanan untuk melihat piksel mana saja pada <code>Input RGB</code>, <code>A1</code>, dan <code>A2</code> yang ikut membentuk 1 vektor fitur 16-D pada piksel target tersebut.
+        Cobalah arahkan ke <strong>tepi grid</strong> untuk melihat efek <code>padding=1</code> (sel di luar batas citra otomatis bernilai 0).
+      </p>
+
+      <div class="rf-layout">
+        <div class="rf-panel">
+          <h3>Input RGB (<code>X_img</code>)</h3>
+          <p id="rfDesc0">Sumber kontekstual: 7&times;7 piksel</p>
+          <div class="rf-grid" id="grid0"></div>
+        </div>
+        <div class="rf-panel">
+          <h3>Layer 1 (<code>A1</code>)</h3>
+          <p id="rfDesc1">Kontributor aktif: 5&times;5 sel</p>
+          <div class="rf-grid" id="grid1"></div>
+        </div>
+        <div class="rf-panel">
+          <h3>Layer 2 (<code>A2</code>)</h3>
+          <p id="rfDesc2">Kontributor aktif: 3&times;3 sel</p>
+          <div class="rf-grid" id="grid2"></div>
+        </div>
+        <div class="rf-panel">
+          <h3>Layer 3 Output (<code>A3</code> &rarr; <code>X_cnn</code>)</h3>
+          <p>Klik/hover piksel target <code>(r, c)</code></p>
+          <div class="rf-grid" id="grid3"></div>
+        </div>
+      </div>
+
+      <div class="rf-status-bar">
+        <div id="rfStatusText"><strong>Piksel Target:</strong> <code>(r=7, c=7)</code> &bull; Luas Receptive Field teoretis: <strong>7&times;7 (49 piksel)</strong> &bull; Piksel dalam batas gambar 15&times;15: <strong>49/49</strong> (0 sel terpotong padding)</div>
+        <div style="font-size:0.8rem; color:var(--muted);">Grid simulasi berukuran 15&times;15 agar RF 7&times;7 dan 15&times;15 terlihat jelas</div>
+      </div>
+    </section>
+
+    <!-- BAGIAN C: DISTRIBUSI PARAMETER & RINGKASAN TRAIN vs TEST -->
+    <section class="section-card">
+      <div class="section-head">
+        <h2>3. Rincian Parameter (Total 6.425) &amp; Cara Kerja CNN Saat Training vs Testing</h2>
+      </div>
+      <div class="summary-two-col">
+        <div>
+          <div class="bar-row">
+            <div class="bar-label"><span>CNN Layer 1 (<code>F1: 16&times;3&times;3&times;3 + b_c1: 16</code>)</span><span>448 (7,0%)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:7.0%; background:#0f766e;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>CNN Layer 2 (<code>F2: 16&times;16&times;3&times;3 + b_c2: 16</code>)</span><span>2.320 (36,1%)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:36.1%; background:#1d4ed8;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>CNN Layer 3 (<code>F3: 16&times;16&times;3&times;3 + b_c3: 16</code>)</span><span>2.320 (36,1%)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:36.1%; background:#2563eb;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>DNN Bobot Gaussian (<code>M1..M4 + &Sigma;1..&Sigma;4 + b1..b4</code>)</span><span>1.337 (20,8%)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:20.8%; background:#4338ca;"></div></div>
+          </div>
+          <p style="font-size:0.82rem; color:var(--muted); margin:10px 0 0;">
+            Total CNN = <strong>5.088 parameter</strong> (deterministik, menyebar spasial 3&times;3), Total DNN = <strong>1.337 parameter</strong> (stokastik Gaussian pada <code>M</code> dan <code>&Sigma;</code>, plus bias <code>b</code>).
+          </p>
+        </div>
+        <div class="compare-box">
+          <div class="mode-card" style="border-top:3px solid var(--rose);">
+            <h4 style="color:var(--rose);">Saat Training (Mode B)</h4>
+            <ul>
+              <li>Noise <code>Z1..Z4</code> disampel <strong>1&times; per epoch</strong> untuk seluruh chunk.</li>
+              <li>Data dipecah per chunk hanya agar muat VRAM (bukan mini-batch).</li>
+              <li>Gradien CNN &amp; DNN diakumulasi dalam <code>float64</code>, lalu update <strong>1&times; di akhir epoch</strong> (Full-Batch GD, <code>lr=0.05</code>).</li>
+            </ul>
+          </div>
+          <div class="mode-card" style="border-top:3px solid var(--teal);">
+            <h4 style="color:var(--teal);">Saat Testing (Monte Carlo S=1000)</h4>
+            <ul>
+              <li>CNN berjalan <strong>1 kali saja</strong> per citra uji &rarr; hemat komputasi!</li>
+              <li>Hasil fitur <code>X_cnn</code> (<code>H*W &times; 16</code>) dipakai ulang untuk <strong>1.000 forward pass</strong> DNN Gaussian secara <em>batched</em> GPU.</li>
+              <li>Dari 1.000 sampel dihasilkan <code>Mean p_hat</code>, <code>Std</code>, serta pita persentil <code>P2.5..P97.5</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DATASETS = {
+      oxford: {
+        name: "Oxford-IIIT Pet",
+        B: 16, H: 512, W: 512,
+        N: "4.194.304",
+        ratio: "w_pos/w_neg=1.46x",
+        shapeRgb: "(16, 3, 512, 512)",
+        shapeFeat: "(16, 16, 512, 512)",
+        shapeFlat: "(4.194.304, 16)",
+        shapeOut: "(4.194.304, 1)"
+      },
+      kvasir: {
+        name: "Kvasir-SEG",
+        B: 12, H: 530, W: 622,
+        N: "3.955.920",
+        ratio: "w_pos/w_neg=5.25x",
+        shapeRgb: "(12, 3, 530, 622)",
+        shapeFeat: "(12, 16, 530, 622)",
+        shapeFlat: "(3.955.920, 16)",
+        shapeOut: "(3.955.920, 1)"
+      }
+    };
+
+    let currentDs = "oxford";
+    let currentNode = "conv1";
+    let flowMode = "both";
+    let dilationMode = "std";
+    const GRID_N = 15;
+    let targetR = 7, targetC = 7;
+
+    function getNodeSpecs(ds) {
+      return {
+        rgb: {
+          title: "Input Citra RGB (Chunk)",
+          badge: "0 Parameter",
+          badgeCls: "b-teal",
+          shape: `uint8 [0..255] -> float32 ${ds.shapeRgb}`,
+          init: "Normalisasi / 255.0 • Tanpa resize",
+          fwd: "X_img_c = X_src_chunk.to(COMPUTE_DTYPE) / 255.0",
+          bwd: "Citra input tetap; tidak perlu dX_img, namun X_img_c disimpan untuk menghitung gradien dF1.",
+          code:
+`X_img_c = X_src[start:end].to(device, dtype=COMPUTE_DTYPE) / 255.0
+Y_msk_c_u8 = Y_src[start:end].to(device)
+B_c, _, ImgH_c, ImgW_c = X_img_c.shape
+Y_c_u8 = Y_msk_c_u8.reshape(-1)
+Y_c = Y_c_u8.to(COMPUTE_DTYPE).unsqueeze(1)`
+        },
+        conv1: {
+          title: "CNN Conv1 + ReLU",
+          badge: "448 Parameter",
+          badgeCls: "b-blue",
+          shape: `${ds.shapeRgb} -> ${ds.shapeFeat}`,
+          init: "He Init std=sqrt(2/27)=0.2722 • RF 3x3",
+          fwd: "U1 = Conv2D(X_img, F1, pad=1) + b_c1; A1 = ReLU(U1)",
+          bwd: "dU1 = dA1 * (U1 > 0); dF1_sum += conv2d_weight(X_img, F1.shape, dU1, padding=1)",
+          code:
+`# Forward Conv1
+U1_c = F.conv2d(X_img_c, F1_c, b_c1_c, padding=1)
+A1_c = torch.relu(U1_c)
+
+# Manual Backprop Conv1 (Mode B, torch.no_grad)
+dU1_c = dA1_c * (U1_c > 0).to(COMPUTE_DTYPE)
+dF1_sum += torch.nn.grad.conv2d_weight(X_img_c, F1_c.shape, dU1_c, padding=1).to(ACCUM_DTYPE)
+db_c1_sum += dU1_c.sum(dim=(0, 2, 3)).to(ACCUM_DTYPE)`
+        },
+        conv2: {
+          title: "CNN Conv2 + ReLU",
+          badge: "2.320 Parameter",
+          badgeCls: "b-blue",
+          shape: `${ds.shapeFeat} -> ${ds.shapeFeat}`,
+          init: "He Init std=sqrt(2/144)=0.1179 • RF 5x5",
+          fwd: "U2 = Conv2D(A1, F2, pad=1) + b_c2; A2 = ReLU(U2)",
+          bwd: "dU2 = dA2 * (U2 > 0); dF2_sum += conv2d_weight(A1, dU2); dA1 = conv2d_input(F2, dU2)",
+          code:
+`# Forward Conv2
+U2_c = F.conv2d(A1_c, F2_c, b_c2_c, padding=1)
+A2_c = torch.relu(U2_c)
+
+# Manual Backprop Conv2 (Mode B, torch.no_grad)
+dU2_c = dA2_c * (U2_c > 0).to(COMPUTE_DTYPE)
+dF2_sum += torch.nn.grad.conv2d_weight(A1_c, F2_c.shape, dU2_c, padding=1).to(ACCUM_DTYPE)
+db_c2_sum += dU2_c.sum(dim=(0, 2, 3)).to(ACCUM_DTYPE)
+dA1_c = torch.nn.grad.conv2d_input(A1_c.shape, F2_c, dU2_c, padding=1)`
+        },
+        conv3: {
+          title: "CNN Conv3 + ReLU",
+          badge: "2.320 Parameter",
+          badgeCls: "b-blue",
+          shape: `${ds.shapeFeat} -> ${ds.shapeFeat}`,
+          init: "He Init std=sqrt(2/144)=0.1179 • RF 7x7",
+          fwd: "U3 = Conv2D(A2, F3, pad=1) + b_c3; A3 = ReLU(U3)",
+          bwd: "dU3 = dA3 * (U3 > 0); dF3_sum += conv2d_weight(A2, dU3); dA2 = conv2d_input(F3, dU3)",
+          code:
+`# Forward Conv3 -> hasilkan 16 kanal fitur spasial
+U3_c = F.conv2d(A2_c, F3_c, b_c3_c, padding=1)
+A3_c = torch.relu(U3_c)
+
+# Manual Backprop Conv3 (Mode B, torch.no_grad)
+dU3_c = dA3_c * (U3_c > 0).to(COMPUTE_DTYPE)
+dF3_sum += torch.nn.grad.conv2d_weight(A2_c, F3_c.shape, dU3_c, padding=1).to(ACCUM_DTYPE)
+db_c3_sum += dU3_c.sum(dim=(0, 2, 3)).to(ACCUM_DTYPE)
+dA2_c = torch.nn.grad.conv2d_input(A2_c.shape, F3_c, dU3_c, padding=1)`
+        },
+        bridge: {
+          title: "Bridge Reshape (CNN -> DNN)",
+          badge: "0 Parameter",
+          badgeCls: "b-teal",
+          shape: `${ds.shapeFeat} <-> ${ds.shapeFlat}`,
+          init: "Penyelaras memori spasial 4D ke matriks piksel 2D",
+          fwd: "X_cnn_c = A3_c.permute(0, 2, 3, 1).reshape(-1, 16)",
+          bwd: "dX_cnn_c = dH1_c @ W1.T; dA3_c = dX_cnn_c.reshape(B_c, H_c, W_c, 16).permute(0, 3, 1, 2).contiguous()",
+          code:
+`# Forward Bridge: 1 piksel = 1 baris berdimensi 16
+X_cnn_c = A3_c.permute(0, 2, 3, 1).reshape(-1, C_FEAT)
+
+# Backward Bridge: kembalikan gradien 2D piksel -> tensor 4D spasial
+dX_cnn_c = dH1_c @ W1.T
+dA3_c = dX_cnn_c.reshape(B_c, ImgH_c, ImgW_c, C_FEAT).permute(0, 3, 1, 2).contiguous()`
+        },
+        dnn: {
+          title: "Gaussian-Weight DNN (16 -> 16 -> 8 -> 1)",
+          badge: "1.337 Parameter",
+          badgeCls: "b-indigo",
+          shape: `${ds.shapeFlat} -> ${ds.shapeOut}`,
+          init: "He (M1..M3), Xavier (M4), Sigma=0.05",
+          fwd: "W^(l) = M^(l) + Sigma^(l) * Z^(l); H^(l) = X^(l-1) W^(l) + b^(l); P_c = Sigmoid(H4)",
+          bwd: "dW^(l) += X^(l-1).T @ dH^(l); update dM = dW dan dSigma = dW * Z^(l) di akhir epoch",
+          code:
+`# Reparameterization Trick (Z disampel 1x/epoch)
+W1 = (M1 + S1 * Z1).to(COMPUTE_DTYPE) # ... s.d. W4
+
+# Forward DNN Head
+H1_c = X_cnn_c @ W1 + b1_c; X1_c = torch.relu(H1_c)
+H2_c = X1_c @ W2 + b2_c; X2_c = torch.relu(H2_c)
+H3_c = X2_c @ W3 + b3_c; X3_c = torch.relu(H3_c)
+H4_c = X3_c @ W4 + b4_c; P_c = torch.sigmoid(H4_c)`
+        },
+        loss: {
+          title: "Loss Weighted MSE (WMSE)",
+          badge: "Full-Batch GD",
+          badgeCls: "b-rose",
+          shape: `${ds.shapeOut} vs Y_c -> Skalar`,
+          init: `${ds.name} (${ds.ratio}) • lr = 0.05`,
+          fwd: "L_WMSE = (1 / 2N) * sum(W_c * (P_c - Y_c)^2)",
+          bwd: "dH4_c = W_c * (P_c - Y_c) * P_c * (1 - P_c); dinormalisasi 1/N_train di akhir epoch",
+          code:
+`Wt_c = torch.where(Y_c_u8 == 1, w_pos_c, w_neg_c).unsqueeze(1)
+diff_c = P_c - Y_c
+loss_sum_t += (0.5 * torch.sum(Wt_c * (diff_c * diff_c))).to(ACCUM_DTYPE)
+dH4_c = Wt_c * diff_c * P_c * (1.0 - P_c)`
+        }
+      };
+    }
+
+    function setDataset(dsKey) {
+      currentDs = dsKey;
+      document.getElementById("dsOxfordBtn").classList.toggle("active", dsKey === "oxford");
+      document.getElementById("dsKvasirBtn").classList.toggle("active", dsKey === "kvasir");
+      const ds = DATASETS[dsKey];
+      document.getElementById("shape-rgb").textContent = ds.shapeRgb;
+      document.getElementById("shape-conv1").textContent = ds.shapeFeat;
+      document.getElementById("shape-conv2").textContent = ds.shapeFeat;
+      document.getElementById("shape-conv3").textContent = ds.shapeFeat;
+      document.getElementById("shape-bridge").textContent = ds.shapeFlat;
+      document.getElementById("shape-dnn").textContent = ds.shapeOut;
+      document.getElementById("weight-ratio").textContent = ds.ratio;
+      renderInspector();
+    }
+
+    function setFlowMode(mode) {
+      flowMode = mode;
+      document.getElementById("modeBothBtn").classList.toggle("active", mode === "both");
+      document.getElementById("modeFwdBtn").classList.toggle("active", mode === "fwd");
+      document.getElementById("modeBwdBtn").classList.toggle("active-rose", mode === "bwd");
+
+      for (let i = 0; i <= 5; i++) {
+        const el = document.getElementById(`fwd-${i}`);
+        el.classList.toggle("hidden-flow", mode === "bwd");
+      }
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById(`bwd-${i}`);
+        const lbl = document.getElementById(`bwd-lbl-${i}`);
+        const hideBwd = (mode === "fwd");
+        el.classList.toggle("hidden-flow", hideBwd);
+        lbl.style.opacity = hideBwd ? "0.18" : "1";
+      }
+    }
+
+    function selectNode(nodeKey) {
+      currentNode = nodeKey;
+      document.querySelectorAll(".node-group").forEach(g => g.classList.remove("selected"));
+      document.getElementById(`node-${nodeKey}`).classList.add("selected");
+      renderInspector();
+    }
+
+    function renderInspector() {
+      const ds = DATASETS[currentDs];
+      const spec = getNodeSpecs(ds)[currentNode];
+      document.getElementById("inspTitle").textContent = spec.title;
+      const badge = document.getElementById("inspBadge");
+      badge.textContent = spec.badge;
+      badge.className = `badge ${spec.badgeCls}`;
+      document.getElementById("inspShape").textContent = spec.shape;
+      document.getElementById("inspInit").textContent = spec.init;
+      document.getElementById("inspFwd").textContent = spec.fwd;
+      document.getElementById("inspBwd").textContent = spec.bwd;
+      document.getElementById("inspCode").textContent = spec.code;
+    }
+
+    // === SIMULATOR RECEPTIVE FIELD ===
+    function setDilationMode(mode) {
+      dilationMode = mode;
+      document.getElementById("rfStdBtn").classList.toggle("active", mode === "std");
+      document.getElementById("rfDilBtn").classList.toggle("active", mode === "dilated");
+      updateRfHighlights();
+    }
+
+    function buildRfGrids() {
+      for (let layer = 0; layer <= 3; layer++) {
+        const container = document.getElementById(`grid${layer}`);
+        container.style.gridTemplateColumns = `repeat(${GRID_N}, 16px)`;
+        container.innerHTML = "";
+        for (let r = 0; r < GRID_N; r++) {
+          for (let c = 0; c < GRID_N; c++) {
+            const cell = document.createElement("div");
+            cell.className = "rf-cell" + (layer === 3 ? " clickable" : "");
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            if (layer === 3) {
+              cell.addEventListener("mouseenter", () => { targetR = r; targetC = c; updateRfHighlights(); });
+              cell.addEventListener("click", () => { targetR = r; targetC = c; updateRfHighlights(); });
+            }
+            container.appendChild(cell);
+          }
+        }
+      }
+      updateRfHighlights();
+    }
+
+    function dilateStep(coordsSet, d) {
+      const out = new Set();
+      coordsSet.forEach(key => {
+        const [r, c] = key.split(",").map(Number);
+        for (const dr of [-d, 0, d]) {
+          for (const dc of [-d, 0, d]) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < GRID_N && nc >= 0 && nc < GRID_N) {
+              out.add(`${nr},${nc}`);
+            }
+          }
+        }
+      });
+      return out;
+    }
+
+    function updateRfHighlights() {
+      const dVec = (dilationMode === "std") ? [1, 1, 1] : [1, 2, 4];
+      const theoSide = 1 + 2 * (dVec[0] + dVec[1] + dVec[2]);
+      const set3 = new Set([`${targetR},${targetC}`]);
+      const set2 = dilateStep(set3, dVec[2]);
+      const set1 = dilateStep(set2, dVec[1]);
+      const set0 = dilateStep(set1, dVec[0]);
+
+      const sets = [set0, set1, set2, set3];
+      const clsNames = ["rf-rgb", "rf-a1", "rf-a2", "rf-target"];
+      for (let layer = 0; layer <= 3; layer++) {
+        const cells = document.getElementById(`grid${layer}`).children;
+        for (let i = 0; i < cells.length; i++) {
+          const el = cells[i];
+          const key = `${el.dataset.r},${el.dataset.c}`;
+          el.className = "rf-cell" + (layer === 3 ? " clickable" : "");
+          if (sets[layer].has(key)) {
+            if (layer < 3 && key === `${targetR},${targetC}`) {
+              el.classList.add("rf-center");
+            } else {
+              el.classList.add(clsNames[layer]);
+            }
+          }
+        }
+      }
+
+      const side2 = 1 + 2 * dVec[2];
+      const side1 = side2 + 2 * dVec[1];
+      document.getElementById("rfDesc0").textContent = `Sumber teoretis: ${theoSide}x${theoSide} (${theoSide * theoSide} px)`;
+      document.getElementById("rfDesc1").textContent = `Kontributor aktif (d2=${dVec[1]}): ${side1}x${side1}`;
+      document.getElementById("rfDesc2").textContent = `Kontributor aktif (d3=${dVec[2]}): ${side2}x${side2}`;
+
+      const insidePx = set0.size;
+      const theoPx = theoSide * theoSide;
+      const padClipped = theoPx - insidePx;
+      document.getElementById("rfStatusText").innerHTML =
+        `<strong>Piksel Target:</strong> <code>(r=${targetR}, c=${targetC})</code> &bull; ` +
+        `Dilation <code>(${dVec.join(",")})</code> &rarr; Receptive Field teoretis: <strong>${theoSide}&times;${theoSide} (${theoPx} piksel)</strong> &bull; ` +
+        `Masuk batas gambar: <strong>${insidePx}/${theoPx}</strong> (${padClipped} sel diisi padding=0)`;
+    }
+
+    // Init UI
+    setDataset("oxford");
+    setFlowMode("both");
+    selectNode("conv1");
+    buildRfGrids();
+  </script>
+</body>
+</html>

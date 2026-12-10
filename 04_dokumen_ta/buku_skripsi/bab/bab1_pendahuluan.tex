@@ -3,24 +3,66 @@
 
 \section{Latar Belakang}
 \label{sec:latar_belakang}
-% Tuliskan latar belakang penelitian di sini.
+
+Segmentasi gambar merupakan salah satu permasalahan mendasar dalam pemrosesan gambar digital dan visi komputer yang bertujuan mempartisi sebuah gambar ke dalam wilayah-wilayah bermakna pada tingkat piksel. Pada kasus segmentasi biner, setiap piksel diklasifikasikan ke dalam dua kelompok utama, yakni kelas objek (\textit{Foreground/Object}) dan kelas latar belakang (\textit{Background}). Kemampuan memisahkan objek dari latar belakang secara akurat pada tingkat piksel memiliki peranan penting dalam berbagai aplikasi, seperti analisis gambar medis untuk mendeteksi jaringan abnormal, penginderaan jauh, hingga sistem pengenalan visual otomatis.
+
+Seiring berkembangnya pembelajaran mesin, \textit{Deep Neural Network} (DNN) banyak digunakan untuk menyelesaikan tugas klasifikasi dan segmentasi karena kemampuannya mempelajari pemetaan non-linier yang kompleks melalui susunan lapisan berlapis. Namun, pada DNN konvensional, setiap bobot penghubung antar neuron direpresentasikan sebagai nilai skalar deterministik yang tetap setelah proses pelatihan selesai. Akibatnya, model hanya menghasilkan prediksi titik tunggal tanpa menyediakan informasi mengenai tingkat ketidakpastian dari prediksi tersebut, sehingga cenderung terlalu percaya diri (\textit{overconfident}) pada area piksel yang ambigu, memiliki kemiripan warna antara objek dan latar belakang, atau berada di sekitar batas tepi objek.
+
+Untuk mengatasi keterbatasan tersebut, parameter bobot pada jaringan dapat dimodelkan sebagai peubah acak yang mengikuti distribusi peluang tertentu, khususnya distribusi Normal. Dengan memodelkan setiap bobot memiliki rata-rata dan variansi, ketidakpastian pada parameter jaringan dapat dirambatkan melalui lapisan-lapisan model hingga menghasilkan sebaran nilai prediksi beserta ukuran keraguannya. Tantangan utama dalam melatih model dengan bobot acak adalah operasi pengambilan sampel acak secara langsung tidak bersifat terdiferensialkan terhadap parameter distribusi rata-rata dan simpangan bakunya. Permasalahan ini dapat diatasi melalui \textit{reparameterization trick}, yakni memisahkan parameter deterministik berupa rata-rata dan simpangan baku bobot dari sumber keacakan berdistribusi Normal Baku, sehingga turunan fungsi objektif tetap dapat dihitung secara analitis melalui \textit{backward propagation} dan diperbarui menggunakan algoritma \textit{Gradient Descent}.
+
+Dalam penelitian ini, pendekatan DNN dengan bobot berdistribusi Normal tersebut dirumuskan dan diterapkan untuk tugas segmentasi gambar biner berbasis klasifikasi piksel. Mengadaptasi representasi masukan berbasis ruang warna pada \cite{salinas2011using}, setiap piksel direpresentasikan oleh intensitas warna RGB ternormalisasi untuk memprediksi target biner yang membedakan kelas latar belakang (\textit{Background}) dan kelas objek (\textit{Object}) menggunakan fungsi aktivasi \textit{Sigmoid} pada lapisan keluaran serta fungsi objektif \textit{Mean Squared Error} (MSE). Selain menghasilkan peta segmentasi biner, prediksi dilakukan melalui pengambilan sampel acak secara berulang untuk membentuk ukuran sebaran empiris berupa simpangan baku dan pita ketidakpastian berbasis persentil, sehingga model tidak hanya memberikan keputusan kelas per piksel, tetapi juga mengkuantifikasi tingkat keyakinan prediksinya.
 
 \section{Rumusan Masalah}
 \label{sec:rumusan_masalah}
-% Tuliskan rumusan masalah / pertanyaan penelitian di sini.
+
+Berdasarkan uraian latar belakang di atas, permasalahan yang dikaji dalam penelitian ini dirumuskan sebagai berikut:
+\begin{enumerate}
+    \item Bagaimana merumuskan model matematis \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal beserta mekanisme \textit{forward propagation} dan \textit{backward propagation} menggunakan \textit{reparameterization trick} dan fungsi aktivasi \textit{Sigmoid} pada lapisan keluaran untuk segmentasi gambar biner?
+    \item Bagaimana merumuskan prosedur prediksi berbasis pengambilan sampel acak $Z^{(\ell)}$, estimasi ketidakpastian menggunakan simpangan baku sampel dan persentil empiris, serta aturan keputusan kelas segmentasi biner?
+    \item Bagaimana kinerja segmentasi gambar dan karakteristik ketidakpastian yang dihasilkan oleh model DNN dengan bobot berdistribusi Normal?
+\end{enumerate}
 
 \section{Tujuan Penelitian}
 \label{sec:tujuan}
-% Tuliskan tujuan penelitian di sini.
+
+Sejalan dengan rumusan masalah yang telah ditetapkan, tujuan yang ingin dicapai dalam penelitian ini adalah:
+\begin{enumerate}
+    \item Merumuskan model matematis DNN dengan bobot berdistribusi Normal beserta prosedur \textit{forward propagation} dan \textit{backward propagation} berbasis \textit{reparameterization trick} dengan fungsi aktivasi \textit{Sigmoid} pada lapisan keluaran.
+    \item Merumuskan mekanisme prediksi berbasis pengambilan sampel acak $Z^{(\ell)}$, pembentukan pita ketidakpastian persentil, serta aturan keputusan segmentasi biner beserta penyederhanaan komputasinya.
+    \item Mengimplementasikan dan mengevaluasi kinerja model DNN dengan bobot berdistribusi Normal pada segmentasi gambar biner beserta analisis ketidakpastian prediksinya.
+\end{enumerate}
 
 \section{Batasan Masalah}
 \label{sec:batasan_masalah}
-% Tuliskan batasan atau asumsi yang digunakan di sini.
+
+Agar kajian penelitian tetap terarah, ruang lingkup permasalahan dibatasi oleh asumsi dan ketentuan berikut:
+\begin{enumerate}
+    \item Tugas segmentasi dibatasi pada segmentasi gambar biner yang memisahkan piksel kelas latar belakang (\textit{Background}, target $0$) dan piksel kelas objek (\textit{Object/Foreground}, target $1$).
+    \item Fitur masukan pada setiap piksel hanya menggunakan nilai intensitas warna RGB ternormalisasi pada $[0, 1]^3$ tanpa menyertakan koordinat spasial maupun fitur tekstur tambahan.
+    \item Elemen bobot penghubung pada setiap lapisan diasumsikan saling bebas stokastik dan berdistribusi Normal dengan matriks kovariansi diagonal yang direparameterisasi melalui $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$.
+    \item Fungsi aktivasi yang ditinjau adalah \textit{Sigmoid} atau \textit{ReLU} pada \textit{hidden layer} dan \textit{Sigmoid} pada lapisan keluaran, dengan fungsi objektif \textit{Mean Squared Error} (MSE) dan optimasi parameter menggunakan \textit{Gradient Descent}.
+\end{enumerate}
 
 \section{Metode Penelitian}
 \label{sec:metode_penelitian}
-% Tuliskan ringkasan metode/pendekatan penelitian di sini.
+
+Penelitian ini dilaksanakan melalui lima tahapan kerja yang sistematis sebagai berikut:
+\begin{enumerate}
+    \item \textbf{Studi Literatur}: Mengkaji teori pendukung terkait distribusi Normal univariat dan multivariat, arsitektur DNN, teknik \textit{reparameterization trick}, metode optimasi berbasis gradien, serta pendekatan klasifikasi piksel berbasis ruang warna.
+    \item \textbf{Formulasi Model Matematis}: Menurunkan formulasi \textit{forward propagation} dan \textit{backward propagation} untuk model DNN dengan bobot berdistribusi Normal dan lapisan keluaran \textit{Sigmoid}, prosedur prediksi melalui pengambilan sampel acak $Z^{(\ell)}$, pembentukan pita ketidakpastian persentil, aturan keputusan kelas segmentasi biner, serta penyederhanaan komputasi melalui partisi warna unik.
+    \item \textbf{Implementasi dan Pelatihan Model}: Mengimplementasikan model matematis yang telah dirumuskan ke dalam program komputasi serta melatih parameter distribusi bobot dan bias menggunakan data pelatihan.
+    \item \textbf{Pengujian dan Evaluasi}: Melakukan pengujian model untuk mengukur kualitas prediksi dan segmentasi gambar secara kuantitatif maupun kualitatif beserta sebaran ketidakpastiannya.
+    \item \textbf{Analisis dan Penarikan Kesimpulan}: Menganalisis hasil eksperimen, perilaku konvergensi, dan keterbatasan model guna merumuskan kesimpulan serta saran pengembangan penelitian selanjutnya.
+\end{enumerate}
 
 \section{Sistematika Penulisan}
 \label{sec:sistematika}
-% Tuliskan outline/sistematika penulisan tugas akhir di sini.
+
+Penulisan Tugas Akhir ini disusun ke dalam lima bab dengan sistematika sebagai berikut:
+\begin{itemize}
+    \item \textbf{Bab I Pendahuluan}: Memaparkan latar belakang penelitian, rumusan masalah, tujuan penelitian, batasan masalah, metode penelitian, dan sistematika penulisan.
+    \item \textbf{Bab II Landasan Teori}: Membahas landasan teori matematis yang meliputi distribusi Normal univariat dan multivariat, konsep dasar DNN (\textit{forward propagation}, fungsi aktivasi, fungsi objektif MSE, dan \textit{Gradient Descent}), serta \textit{reparameterization trick} pada bobot berdistribusi Normal.
+    \item \textbf{Bab III Model}: Menyajikan formulasi matematis model secara menyeluruh, mencakup representasi gambar dan target biner, arsitektur dan inisialisasi model DNN berbobot Normal, pelatihan dan penurunan \textit{backward propagation}, prosedur prediksi berbasis sampel $Z^{(\ell)}$ dan keputusan segmentasi beserta partisi warna unik, serta metrik evaluasi model.
+    \item \textbf{Bab IV Hasil dan Pembahasan}: Memaparkan skenario eksperimen, hasil pelatihan dan pengujian model, visualisasi hasil segmentasi dan ketidakpastian prediksi, serta analisis mendalam terhadap temuan yang diperoleh.
+    \item \textbf{Bab V Kesimpulan dan Saran}: Merangkum kesimpulan utama yang menjawab tujuan penelitian serta menyampaikan saran untuk pengembangan penelitian lanjutan.
+\end{itemize}

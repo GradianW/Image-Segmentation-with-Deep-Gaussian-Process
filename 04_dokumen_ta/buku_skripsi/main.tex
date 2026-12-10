@@ -50,8 +50,13 @@
 % Penomoran halaman di bawah tengah
 \pagestyle{plain}
 
-% Kedalaman Daftar Isi: Hanya sampai tingkat Bab (tanpa subbab)
-\setcounter{tocdepth}{0}
+% Kedalaman Daftar Isi: Sampai tingkat Subbab (Bab dan Subbab, mis. II.1)
+\setcounter{tocdepth}{1}
+
+\makeatletter
+\renewcommand*\l@section{\@dottedtocline{1}{1.5em}{3.0em}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{4.5em}{3.8em}}
+\makeatother
 
 % -------------------------------------------------------------------------
 % PENGATURAN JUDUL BAB & FORMAT TEKS
@@ -114,7 +119,7 @@
 \begin{titlepage}
     \centering
     \vspace*{0.5cm}
-    {\fontsize{14}{17}\bfseries SEGMENTASI GAMBAR DENGAN DNN DENGAN BOBOT BERDISTRIBUSI NORMAL\par}
+    {\fontsize{14}{17}\bfseries SEGMENTASI GAMBAR MENGGUNAKAN \textit{DEEP NEURAL NETWORK} DENGAN BOBOT BERDISTRIBUSI NORMAL\par}
     
     \vspace{2.0cm}
     {\fontsize{14}{17}\bfseries TUGAS AKHIR\par}
@@ -156,7 +161,7 @@
 \thispagestyle{plain}
 \begin{center}
     \vspace*{0.5cm}
-    {\fontsize{14}{17}\bfseries SEGMENTASI GAMBAR DENGAN DNN DENGAN BOBOT BERDISTRIBUSI NORMAL\par}
+    {\fontsize{14}{17}\bfseries SEGMENTASI GAMBAR MENGGUNAKAN \textit{DEEP NEURAL NETWORK} DENGAN BOBOT BERDISTRIBUSI NORMAL\par}
     
     \vspace{2.5cm}
     {\fontsize{12}{15} Oleh\par}
@@ -216,7 +221,7 @@
 \begin{center}
     {\fontsize{14}{17}\bfseries ABSTRAK\par}
     \vspace{1.0cm}
-    {\fontsize{14}{17}\bfseries SEGMENTASI GAMBAR DENGAN DNN DENGAN BOBOT BERDISTRIBUSI NORMAL\par}
+    {\fontsize{14}{17}\bfseries SEGMENTASI GAMBAR MENGGUNAKAN \textit{DEEP NEURAL NETWORK} DENGAN BOBOT BERDISTRIBUSI NORMAL\par}
     \vspace{0.8cm}
     {\fontsize{12}{15} Oleh\par}
     \vspace{0.2cm}
@@ -243,7 +248,7 @@ Abstrak Tugas Akhir memuat secara komprehensif permasalahan penelitian yang akan
 \begin{center}
     {\fontsize{14}{17}\bfseries ABSTRACT\par}
     \vspace{1.0cm}
-    {\fontsize{14}{17}\bfseries IMAGE SEGMENTATION USING DNN WITH NORMALLY DISTRIBUTED WEIGHTS\par}
+    {\fontsize{14}{17}\bfseries IMAGE SEGMENTATION USING DEEP NEURAL NETWORK WITH NORMALLY DISTRIBUTED WEIGHTS\par}
     \vspace{0.8cm}
     {\fontsize{12}{15} By\par}
     \vspace{0.2cm}

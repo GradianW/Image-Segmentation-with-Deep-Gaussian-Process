@@ -1,7 +1,7 @@
 \chapter{Landasan Teori}
 \label{chap:landasan_teori}
 
-Bab ini memaparkan landasan teori matematis yang mendasari konstruksi, pelatihan, dan inferensi model \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal. Pembahasan diawali dengan tinjauan ringkas distribusi Normal univariat dan multivariat beserta sifat transformasinya, dilanjutkan dengan arsitektur serta mekanisme \textit{forward propagation} dan \textit{backward propagation} pada DNN deterministik, perluasannya ke bobot berdistribusi Normal melalui \textit{reparameterization trick}, hingga estimasi ketidakpastian prediksi menggunakan metode \textit{Monte Carlo sampling} dan interval persentil.
+Bab ini memaparkan landasan teori matematis yang mendasari konstruksi dan pelatihan model \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal. Pembahasan diawali dengan tinjauan distribusi Normal univariat dan multivariat beserta sifat transformasinya, dilanjutkan dengan konsep dasar arsitektur DNN, fungsi aktivasi, fungsi objektif \textit{Mean Squared Error} (MSE), serta algoritma \textit{Gradient Descent}, dan diakhiri dengan konsep \textit{reparameterization trick} untuk memodelkan bobot berdistribusi Normal.
 
 % =========================================================================
 % II.1 DISTRIBUSI NORMAL UNIVARIAT DAN MULTIVARIAT
@@ -9,26 +9,26 @@ Bab ini memaparkan landasan teori matematis yang mendasari konstruksi, pelatihan
 \section{Distribusi Normal Univariat dan Multivariat}
 \label{sec:distribusi_normal}
 
-Distribusi Normal berperan sebagai fondasi probabilistik dalam memodelkan parameter bobot acak pada jaringan saraf tiruan serta membangkitkan peubah acak baku dalam proses \textit{reparameterization trick} dan simulasi \textit{Monte Carlo}.
+Distribusi Normal berperan sebagai fondasi probabilistik dalam memodelkan parameter bobot acak pada jaringan saraf tiruan serta membangkitkan peubah acak baku dalam proses \textit{reparameterization trick}.
 
 \begin{definisi}[Distribusi Normal Univariat]
 \label{def:normal_univariat}
 Peubah acak kontinu $X \in \mathbb{R}$ dikatakan berdistribusi Normal dengan rata-rata $\mu \in \mathbb{R}$ dan variansi $\sigma^2 > 0$, ditulis $X \sim \mathcal{N}(\mu, \sigma^2)$, apabila fungsi kepadatan peluangnya (\textit{probability density function}, PDF) adalah:
-\begin{equation}
-    p(x) = \frac{1}{\sqrt{2\pi}\,\sigma} \exp\!\left( -\frac{(x - \mu)^2}{2\sigma^2} \right), \qquad x \in \mathbb{R}. \label{eq:bab2_pdf_normal_1d}
-\end{equation}
+\begin{equation*}
+    p(x) = \frac{1}{\sqrt{2\pi}\,\sigma} \exp\!\left( -\frac{(x - \mu)^2}{2\sigma^2} \right), \qquad x \in \mathbb{R}.
+\end{equation*}
 Untuk kasus $\mu = 0$ dan $\sigma^2 = 1$, peubah acak $Z \sim \mathcal{N}(0, 1)$ disebut berdistribusi \textit{Normal Baku}, dengan hubungan transformasi linier:
-\begin{equation}
-    Z = \frac{X - \mu}{\sigma} \sim \mathcal{N}(0, 1) \quad \Longleftrightarrow \quad X = \mu + \sigma Z \sim \mathcal{N}(\mu, \sigma^2). \label{eq:bab2_normal_1d_std}
-\end{equation}
+\begin{equation*}
+    Z = \frac{X - \mu}{\sigma} \sim \mathcal{N}(0, 1) \quad \Longleftrightarrow \quad X = \mu + \sigma Z \sim \mathcal{N}(\mu, \sigma^2).
+\end{equation*}
 \end{definisi}
 
 \begin{definisi}[Distribusi Normal Multivariat]
 \label{def:normal_multivariat}
 Vektor acak $\mathbf{X} = [X_1, X_2, \dots, X_d]^T \in \mathbb{R}^d$ dikatakan berdistribusi Normal Multivariat dengan vektor rata-rata $\boldsymbol{\mu} \in \mathbb{R}^d$ dan matriks kovariansi simetris definit positif $\mathbf{\Omega} \in \mathbb{R}^{d \times d}$, ditulis $\mathbf{X} \sim \mathcal{N}(\boldsymbol{\mu}, \mathbf{\Omega})$, apabila fungsi kepadatan peluang gabungannya adalah:
-\begin{equation}
-    p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} |\mathbf{\Omega}|^{1/2}} \exp\!\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^T \mathbf{\Omega}^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right), \qquad \mathbf{x} \in \mathbb{R}^d, \label{eq:bab2_pdf_mvn}
-\end{equation}
+\begin{equation*}
+    p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} |\mathbf{\Omega}|^{1/2}} \exp\!\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^T \mathbf{\Omega}^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right), \qquad \mathbf{x} \in \mathbb{R}^d,
+\end{equation*}
 di mana $|\mathbf{\Omega}| = \det(\mathbf{\Omega}) > 0$. Apabila $\boldsymbol{\mu} = \mathbf{0}$ dan $\mathbf{\Omega} = I_d$ (matriks identitas berukuran $d \times d$), vektor $\mathbf{Z} \sim \mathcal{N}(\mathbf{0}, I_d)$ disebut berdistribusi \textit{Normal Multivariat Baku} dengan komponen $Z_1, \dots, Z_d \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$.
 \end{definisi}
 
@@ -37,30 +37,16 @@ di mana $|\mathbf{\Omega}| = \det(\mathbf{\Omega}) > 0$. Apabila $\boldsymbol{\m
 Misalkan $\mathbf{Z} \sim \mathcal{N}(\mathbf{0}, I_d)$ adalah vektor Normal Multivariat Baku dan $\boldsymbol{\mu} \in \mathbb{R}^d$.
 \begin{enumerate}
     \item Jika $A \in \mathbb{R}^{d \times d}$ merupakan matriks tak-singular, maka vektor acak $\mathbf{X} = \boldsymbol{\mu} + A\mathbf{Z}$ berdistribusi Normal Multivariat:
-    \begin{equation}
-        \mathbf{X} = \boldsymbol{\mu} + A\mathbf{Z} \sim \mathcal{N}\!\left(\boldsymbol{\mu},\; A A^T\right). \label{eq:bab2_mvn_afin}
-    \end{equation}
+    \begin{equation*}
+        \mathbf{X} = \boldsymbol{\mu} + A\mathbf{Z} \sim \mathcal{N}\!\left(\boldsymbol{\mu},\; A A^T\right).
+    \end{equation*}
     \item Khususnya, apabila matriks kovariansi berbentuk matriks diagonal $D = \mathrm{diag}(\sigma_1^2, \sigma_2^2, \dots, \sigma_d^2)$ dengan $\sigma_k > 0$, maka komponen $X_1, \dots, X_d$ saling bebas stokastik dengan $X_k \sim \mathcal{N}(\mu_k, \sigma_k^2)$, dan pemilihan $A = D^{1/2} = \mathrm{diag}(\sigma_1, \dots, \sigma_d)$ memberikan:
-    \begin{equation}
-        \mathbf{X} = \boldsymbol{\mu} + D^{1/2}\mathbf{Z} = \boldsymbol{\mu} + \boldsymbol{\sigma} \odot \mathbf{Z} \sim \mathcal{N}(\boldsymbol{\mu}, D), \label{eq:bab2_mvn_diag_hadamard}
-    \end{equation}
+    \begin{equation*}
+        \mathbf{X} = \boldsymbol{\mu} + D^{1/2}\mathbf{Z} = \boldsymbol{\mu} + \boldsymbol{\sigma} \odot \mathbf{Z} \sim \mathcal{N}(\boldsymbol{\mu}, D),
+    \end{equation*}
     dengan $\boldsymbol{\sigma} = [\sigma_1, \sigma_2, \dots, \sigma_d]^T \in \mathbb{R}^d$.
 \end{enumerate}
 \end{teorema}
-\begin{proof}
-Untuk bagian (1), dari $\mathbf{X} = \boldsymbol{\mu} + A\mathbf{Z}$ diperoleh $\mathbf{Z} = A^{-1}(\mathbf{X} - \boldsymbol{\mu})$ dengan matriks Jacobian transformasi invers $J = \frac{\partial \mathbf{z}}{\partial \mathbf{x}} = A^{-1}$ sehingga $|\det(J)| = |A|^{-1}$. Dengan menggunakan teorema transformasi peubah acak kontinu pada PDF $\mathbf{Z} \sim \mathcal{N}(\mathbf{0}, I_d)$:
-\begin{align*}
-    p_{\mathbf{X}}(\mathbf{x}) &= p_{\mathbf{Z}}\!\left(A^{-1}(\mathbf{x} - \boldsymbol{\mu})\right) |\det(A^{-1})| \\
-    &= \frac{1}{(2\pi)^{d/2} |A|} \exp\!\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^T (A^{-1})^T A^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right).
-\end{align*}
-Misalkan $\mathbf{\Omega} = A A^T$. Karena $\mathbf{\Omega}^{-1} = (A A^T)^{-1} = (A^{-1})^T A^{-1}$ dan $|\mathbf{\Omega}|^{1/2} = (|A|\cdot|A^T|)^{1/2} = |A|$, maka $p_{\mathbf{X}}(\mathbf{x})$ tepat berbentuk Persamaan~\eqref{eq:bab2_pdf_mvn}, sehingga $\mathbf{X} \sim \mathcal{N}(\boldsymbol{\mu}, A A^T)$.
-
-Untuk bagian (2), jika $\mathbf{\Omega} = D = \mathrm{diag}(\sigma_1^2, \dots, \sigma_d^2)$, maka $D^{-1} = \mathrm{diag}(\sigma_1^{-2}, \dots, \sigma_d^{-2})$ dan $|D|^{1/2} = \prod_{k=1}^d \sigma_k$, sehingga PDF pada Persamaan~\eqref{eq:bab2_pdf_mvn} terfaktorisasi menjadi hasil kali PDF marginal:
-\begin{equation*}
-    p(\mathbf{x}) = \prod_{k=1}^d \frac{1}{\sqrt{2\pi}\,\sigma_k} \exp\!\left( -\frac{(x_k - \mu_k)^2}{2\sigma_k^2} \right),
-\end{equation*}
-yang menunjukkan bahwa $X_1, \dots, X_d$ saling bebas dengan $X_k \sim \mathcal{N}(\mu_k, \sigma_k^2)$. Dengan memilih $A = D^{1/2} = \mathrm{diag}(\sigma_1, \dots, \sigma_d)$, diperoleh $A A^T = D$ serta hasil kali matriks diagonal $(D^{1/2}\mathbf{Z})_k = \sigma_k Z_k$, yang ekuivalen dengan perkalian elemen-demi-elemen $\boldsymbol{\sigma} \odot \mathbf{Z}$.
-\end{proof}
 
 % =========================================================================
 % II.2 DEEP NEURAL NETWORK (DNN)
@@ -68,117 +54,56 @@ yang menunjukkan bahwa $X_1, \dots, X_d$ saling bebas dengan $X_k \sim \mathcal{
 \section{\textit{Deep Neural Network} (DNN)}
 \label{sec:dnn}
 
-\textit{Deep Neural Network} (DNN) merupakan model jaringan saraf tiruan berlapis jamak (\textit{multi-layer}) yang memetakan vektor fitur masukan $\mathbf{x}_i \in \mathbb{R}^{1 \times D}$ ke vektor keluaran $\hat{\mathbf{y}}_i \in \mathbb{R}^{1 \times n_L}$ melalui komposisi transformasi linier dan fungsi aktivasi non-linier pada setiap lapisannya. Diberikan himpunan data $\mathcal{D} = \{(\mathbf{x}_i, \mathbf{y}_i)\}_{i=1}^N$ sebanyak $N$ sampel, di mana setiap data masukan ke-$i$ dinyatakan sebagai vektor baris berdimensi $D$:
-\begin{equation}
-    \mathbf{x}_i = \begin{bmatrix} x_{i, 1} & x_{i, 2} & \dots & x_{i, D} \end{bmatrix} \in \mathbb{R}^{1 \times D}. \label{eq:bab2_vektor_fitur}
-\end{equation}
-Untuk arsitektur jaringan dengan $L$ lapisan ($\ell = 1, 2, \dots, L$) yang masing-masing memiliki $n_\ell \in \mathbb{N}^+$ neuron, lapisan masukan ($\ell = 0$) didefinisikan sebagai:
-\begin{equation}
-    \mathbf{x}^{(0)}_i = \mathbf{x}_i \in \mathbb{R}^{1 \times n_0}, \qquad n_0 = D, \qquad x^{(0)}_{i, k} = x_{i, k}, \label{eq:bab2_layer_0}
-\end{equation}
-dan secara rekursif $\mathbf{x}^{(\ell-1)}_i \in \mathbb{R}^{1 \times n_{\ell-1}}$ ditransformasikan menjadi $\mathbf{x}^{(\ell)}_i \in \mathbb{R}^{1 \times n_\ell}$ hingga mencapai lapisan keluaran $\mathbf{x}^{(L)}_i \in \mathbb{R}^{1 \times n_L}$. Lapisan $\ell = 1, \dots, L-1$ disebut sebagai \textit{hidden layer}, sedangkan $\ell = L$ disebut sebagai \textit{output layer}.
+\textit{Deep Neural Network} (DNN) merupakan model jaringan saraf tiruan berlapis jamak (\textit{multi-layer}) yang memetakan matriks data masukan $X \in \mathbb{R}^{N \times D}$ ($N$ sampel data berdimensi fitur $D$) ke matriks keluaran $\hat{Y} \in \mathbb{R}^{N \times n_L}$ melalui komposisi transformasi afin dan fungsi aktivasi non-linier pada setiap lapisannya. Untuk arsitektur jaringan dengan $L$ lapisan ($\ell = 1, 2, \dots, L$) yang masing-masing memiliki $n_\ell \in \mathbb{N}^+$ neuron, lapisan masukan ditetapkan sebagai $X^{(0)} = X \in \mathbb{R}^{N \times n_0}$ dengan $n_0 = D$, dan secara rekursif $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$ ditransformasikan menjadi $X^{(\ell)} \in \mathbb{R}^{N \times n_\ell}$ hingga mencapai lapisan keluaran ($\ell = L$). Lapisan $\ell = 1, \dots, L-1$ disebut sebagai \textit{hidden layer}, sedangkan $\ell = L$ disebut sebagai \textit{output layer}.
 
 % -------------------------------------------------------------------------
-\subsection{\textit{Forward Propagation} pada DNN Deterministik}
+\subsection{\textit{Forward Propagation} pada Satu Lapisan}
 \label{subsec:dnn_forward_det}
 
-Proses perambatan maju (\textit{forward propagation}) pada DNN deterministik dapat dirumuskan secara berjenjang mulai dari tingkat satu neuron, tingkat satu sampel data, hingga tingkat \textit{batch} untuk $N$ sampel data sekaligus.
-
-\paragraph{1. Tinjau Satu Neuron}
-Untuk neuron ke-$j$ pada lapisan ke-$\ell$ ($j = 1, \dots, n_\ell$), komputasi terhadap data ke-$i$ ($i = 1, \dots, N$) dirumuskan sebagai:
-\begin{align}
-    h^{(\ell)}_{i, j} &= \sum_{k=1}^{n_{\ell-1}} x^{(\ell-1)}_{i, k} w^{(\ell)}_{k, j} + b^{(\ell)}_j, \label{eq:bab2_scalar_h} \\
-    x^{(\ell)}_{i, j} &= f^{(\ell)}\!\left( h^{(\ell)}_{i, j} \right), \label{eq:bab2_scalar_x}
-\end{align}
-dengan keterangan indeks dan parameter sebagai berikut:
-\begin{itemize}
-    \item $i \in \{1, \dots, N\}$ menyatakan indeks sampel data ke-$i$;
-    \item $k \in \{1, \dots, n_{\ell-1}\}$ menyatakan indeks fitur masukan dari lapisan $\ell - 1$;
-    \item $j \in \{1, \dots, n_\ell\}$ menyatakan indeks neuron pada lapisan $\ell$;
-    \item $w^{(\ell)}_{k, j} \in \mathbb{R}$ menyatakan bobot penghubung fitur ke-$k$ pada lapisan $\ell - 1$ menuju neuron ke-$j$ pada lapisan $\ell$;
-    \item $b^{(\ell)}_j \in \mathbb{R}$ menyatakan parameter bias neuron ke-$j$ pada lapisan $\ell$;
-    \item $h^{(\ell)}_{i, j} \in \mathbb{R}$ menyatakan nilai pra-aktivasi (\textit{pre-activation}); dan
-    \item $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ menyatakan fungsi aktivasi yang diterapkan secara elemen-demi-elemen (\textit{element-wise}).
-\end{itemize}
-
-\paragraph{2. Tinjau Satu Data}
-Dengan mengumpulkan seluruh neuron pada lapisan $\ell$ untuk sampel data ke-$i$, didefinisikan vektor baris fitur masukan $\mathbf{x}^{(\ell-1)}_i$, matriks bobot $W^{(\ell)}$, vektor bias $\mathbf{b}^{(\ell)}$, dan vektor pra-aktivasi $\mathbf{h}^{(\ell)}_i$:
-\begin{align}
-    \mathbf{x}^{(\ell-1)}_i &= \begin{bmatrix} x^{(\ell-1)}_{i, 1} & x^{(\ell-1)}_{i, 2} & \dots & x^{(\ell-1)}_{i, n_{\ell-1}} \end{bmatrix} \in \mathbb{R}^{1 \times n_{\ell-1}}, \label{eq:bab2_vec_x_prev} \\
-    W^{(\ell)} &= \begin{bmatrix}
-        w^{(\ell)}_{1, 1} & w^{(\ell)}_{1, 2} & \dots & w^{(\ell)}_{1, n_\ell} \\
-        w^{(\ell)}_{2, 1} & w^{(\ell)}_{2, 2} & \dots & w^{(\ell)}_{2, n_\ell} \\
-        \vdots & \vdots & \ddots & \vdots \\
-        w^{(\ell)}_{n_{\ell-1}, 1} & w^{(\ell)}_{n_{\ell-1}, 2} & \dots & w^{(\ell)}_{n_{\ell-1}, n_\ell}
-    \end{bmatrix} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \label{eq:bab2_matrix_W} \\
-    \mathbf{b}^{(\ell)} &= \begin{bmatrix} b^{(\ell)}_1 & \dots & b^{(\ell)}_{n_\ell} \end{bmatrix} \in \mathbb{R}^{1 \times n_\ell}, \qquad
-    \mathbf{h}^{(\ell)}_i = \begin{bmatrix} h^{(\ell)}_{i, 1} & \dots & h^{(\ell)}_{i, n_\ell} \end{bmatrix} \in \mathbb{R}^{1 \times n_\ell}. \label{eq:bab2_vecs_bh}
-\end{align}
-Transformasi vektor baris pada lapisan $\ell$ untuk data ke-$i$ dinyatakan sebagai:
-\begin{align}
-    \underbrace{\mathbf{h}^{(\ell)}_i}_{(1 \times n_\ell)} &= \underbrace{\mathbf{x}^{(\ell-1)}_i}_{(1 \times n_{\ell-1})} \underbrace{W^{(\ell)}}_{(n_{\ell-1} \times n_\ell)} + \underbrace{\mathbf{b}^{(\ell)}}_{(1 \times n_\ell)}, \label{eq:bab2_vec_h} \\
-    \underbrace{\mathbf{x}^{(\ell)}_i}_{(1 \times n_\ell)} &= f^{(\ell)}\!\left( \mathbf{h}^{(\ell)}_i \right). \label{eq:bab2_vec_x}
-\end{align}
-
-\paragraph{3. Tinjau $N$ Data (Tingkat \textit{Batch})}
-Untuk memproses $N$ sampel data sekaligus, vektor baris $\mathbf{x}^{(\ell-1)}_i$ disusun ke dalam matriks data $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$:
-\begin{equation}
-    X^{(\ell-1)} = \begin{bmatrix}
-        \mathbf{x}^{(\ell-1)}_1 \\
-        \mathbf{x}^{(\ell-1)}_2 \\
-        \vdots \\
-        \mathbf{x}^{(\ell-1)}_N
-    \end{bmatrix} = \begin{bmatrix}
-        x^{(\ell-1)}_{1, 1} & x^{(\ell-1)}_{1, 2} & \dots & x^{(\ell-1)}_{1, n_{\ell-1}} \\
-        x^{(\ell-1)}_{2, 1} & x^{(\ell-1)}_{2, 2} & \dots & x^{(\ell-1)}_{2, n_{\ell-1}} \\
-        \vdots & \vdots & \ddots & \vdots \\
-        x^{(\ell-1)}_{N, 1} & x^{(\ell-1)}_{N, 2} & \dots & x^{(\ell-1)}_{N, n_{\ell-1}}
-    \end{bmatrix} \in \mathbb{R}^{N \times n_{\ell-1}}, \label{eq:bab2_matrix_batch_X}
-\end{equation}
-dengan $X^{(0)} = X \in \mathbb{R}^{N \times D}$ menyatakan matriks data masukan awal. Operasi \textit{forward propagation} tingkat \textit{batch} pada lapisan $\ell$ dirumuskan sebagai:
-\begin{align}
-    \underbrace{H^{(\ell)}}_{(N \times n_\ell)} &= \underbrace{X^{(\ell-1)}}_{(N \times n_{\ell-1})} \underbrace{W^{(\ell)}}_{(n_{\ell-1} \times n_\ell)} + \underbrace{\mathbf{1}_N}_{(N \times 1)} \underbrace{\mathbf{b}^{(\ell)}}_{(1 \times n_\ell)}, \label{eq:bab2_batch_h} \\
-    \underbrace{X^{(\ell)}}_{(N \times n_\ell)} &= f^{(\ell)}\!\left( H^{(\ell)} \right), \label{eq:bab2_batch_x}
-\end{align}
-di mana $\mathbf{1}_N = \begin{bmatrix} 1 & 1 & \dots & 1 \end{bmatrix}^T \in \mathbb{R}^{N \times 1}$ adalah vektor kolom bernilai satu. Baris ke-$i$ dari $H^{(\ell)}$ dan $X^{(\ell)}$ masing-masing bersesuaian dengan $\mathbf{h}^{(\ell)}_i$ dan $\mathbf{x}^{(\ell)}_i$ milik sampel data ke-$i$.
+Proses perambatan maju (\textit{forward propagation}) pada satu lapisan ke-$\ell$ ($\ell \in \{1, \dots, L\}$) terhadap $N$ sampel data sekaligus dinyatakan dalam bentuk matriks. Misalkan $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$ menyatakan matriks fitur masukan dari lapisan sebelumnya, $W^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ menyatakan matriks bobot dengan elemen $w^{(\ell)}_{k, j}$ yang menghubungkan fitur ke-$k$ pada lapisan $\ell - 1$ ke neuron ke-$j$ pada lapisan $\ell$, dan $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$ menyatakan vektor baris bias. Operasi \textit{forward propagation} satu lapisan dirumuskan sebagai:
+\begin{align*}
+    H^{(\ell)} &= X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)} \in \mathbb{R}^{N \times n_\ell}, \\
+    X^{(\ell)} &= f^{(\ell)}\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell},
+\end{align*}
+di mana $\mathbf{1}_N = [1, 1, \dots, 1]^T \in \mathbb{R}^{N \times 1}$ menyatakan vektor kolom bernilai satu, $H^{(\ell)}$ menyatakan matriks pra-aktivasi (\textit{pre-activation}), dan $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ menyatakan fungsi aktivasi yang diterapkan secara elemen-demi-elemen (\textit{element-wise}). Secara elemen, nilai pra-aktivasi pada sampel ke-$i$ dan neuron ke-$j$ memenuhi $h^{(\ell)}_{i, j} = \sum_{k=1}^{n_{\ell-1}} x^{(\ell-1)}_{i, k} w^{(\ell)}_{k, j} + b^{(\ell)}_j$.
 
 % -------------------------------------------------------------------------
 \subsection{Fungsi Aktivasi}
 \label{subsec:fungsi_aktivasi}
 
-Fungsi aktivasi $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ memberikan sifat non-linieritas pada jaringan sehingga model mampu mempelajari pemetaan kompleks antar ruang berdimensi tinggi. Dalam penelitian ini digunakan fungsi aktivasi \textit{Sigmoid}, \textit{Rectified Linear Unit} (ReLU), dan aktivasi linier pada lapisan keluaran.
+Fungsi aktivasi $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ memberikan sifat non-linieritas pada jaringan sehingga model mampu mempelajari pemetaan kompleks antar ruang berdimensi tinggi. Dalam penelitian ini digunakan fungsi aktivasi \textit{Sigmoid} dan \textit{Rectified Linear Unit} (ReLU), dengan fungsi aktivasi \textit{Sigmoid} diterapkan pada lapisan keluaran ($\ell = L$) sehingga nilai keluaran jaringan berada pada interval $(0, 1)$.
 
 \begin{definisi}[Fungsi Aktivasi Sigmoid]
 \label{def:sigmoid}
 Fungsi aktivasi \textit{Sigmoid} (logistik) didefinisikan untuk setiap $h \in \mathbb{R}$ sebagai:
-\begin{equation}
-    f_{\mathrm{sig}}(h) = \frac{1}{1 + e^{-h}} \in (0, 1), \label{eq:bab2_sigmoid}
-\end{equation}
+\begin{equation*}
+    f_{\mathrm{sig}}(h) = \frac{1}{1 + e^{-h}} \in (0, 1),
+\end{equation*}
 dengan turunan pertama terhadap $h$:
-\begin{equation}
-    f_{\mathrm{sig}}'(h) = f_{\mathrm{sig}}(h)\left( 1 - f_{\mathrm{sig}}(h) \right) \in \left(0, \tfrac{1}{4}\right]. \label{eq:bab2_sigmoid_deriv}
-\end{equation}
+\begin{equation*}
+    f_{\mathrm{sig}}'(h) = f_{\mathrm{sig}}(h)\left( 1 - f_{\mathrm{sig}}(h) \right) \in \left(0, \tfrac{1}{4}\right].
+\end{equation*}
 \end{definisi}
 
 \begin{definisi}[Fungsi Aktivasi ReLU]
 \label{def:relu}
 Fungsi aktivasi \textit{Rectified Linear Unit} (ReLU) didefinisikan untuk setiap $h \in \mathbb{R}$ sebagai:
-\begin{equation}
+\begin{equation*}
     f_{\mathrm{ReLU}}(h) = \max(0, h) = \begin{cases}
         h, & h > 0, \\
         0, & h \le 0,
-    \end{cases} \label{eq:bab2_relu}
-\end{equation}
+    \end{cases}
+\end{equation*}
 dengan turunan (subgradien pada $h = 0$) yang digunakan dalam komputasi gradien:
-\begin{equation}
+\begin{equation*}
     f_{\mathrm{ReLU}}'(h) = \begin{cases}
         1, & h > 0, \\
         0, & h \le 0.
-    \end{cases} \label{eq:bab2_relu_deriv}
-\end{equation}
+    \end{cases}
+\end{equation*}
 \end{definisi}
 
-Pada lapisan keluaran ($\ell = L$) untuk tugas regresi kontinu, digunakan fungsi aktivasi identitas (linier) $f^{(L)}(h) = h$ dengan turunan ${f^{(L)}}'(h) = 1$, sehingga rentang keluaran tidak dibatasi ke interval tertentu. Ringkasan ketiga fungsi aktivasi beserta sifat turunannya disajikan pada Tabel~\ref{tab:ringkasan_aktivasi}.
+Ringkasan kedua fungsi aktivasi beserta sifat turunannya disajikan pada Tabel~\ref{tab:ringkasan_aktivasi}.
 
 \begin{table}[tbp]
     \centering
@@ -189,385 +114,43 @@ Pada lapisan keluaran ($\ell = L$) untuk tugas regresi kontinu, digunakan fungsi
         \textbf{Fungsi Aktivasi} & \textbf{Rumus $f(h)$} & \textbf{Turunan $f'(h)$} & \textbf{Daerah Hasil} \\
         \midrule
         Sigmoid & $\dfrac{1}{1 + e^{-h}}$ & $f(h)(1 - f(h))$ & $(0, 1)$ \\[0.6em]
-        ReLU & $\max(0, h)$ & $\begin{cases} 1, & h > 0 \\ 0, & h \le 0 \end{cases}$ & $[0, \infty)$ \\[1.0em]
-        Linier (Output) & $h$ & $1$ & $(-\infty, \infty)$ \\
+        ReLU & $\max(0, h)$ & $\begin{cases} 1, & h > 0 \\ 0, & h \le 0 \end{cases}$ & $[0, \infty)$ \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 % -------------------------------------------------------------------------
-\subsection{Fungsi Objektif}
+\subsection{Fungsi Objektif dan \textit{Gradient Descent}}
 \label{subsec:fungsi_objektif}
 
-Karena lapisan terakhir ($\ell = L$) menggunakan aktivasi linier, prediksi keluaran jaringan pada tingkat \textit{batch} dan tingkat satu data masing-masing adalah:
-\begin{align}
-    \hat{Y} &= H^{(L)} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)} \in \mathbb{R}^{N \times n_L}, \label{eq:bab2_output_batch} \\
-    \hat{\mathbf{y}}_i &= \mathbf{x}_i^{(L-1)} W^{(L)} + \mathbf{b}^{(L)} \in \mathbb{R}^{1 \times n_L}. \label{eq:bab2_output_single}
-\end{align}
-Diberikan matriks target observasi $Y \in \mathbb{R}^{N \times n_L}$ dengan elemen ke-$(i, j)$ adalah $y_{i, j}$. Kualitas prediksi diukur menggunakan fungsi objektif (\textit{loss function}) \textit{Mean Squared Error} (MSE) berbasis norma Frobenius:
+Karena lapisan terakhir ($\ell = L$) menggunakan fungsi aktivasi \textit{Sigmoid}, prediksi keluaran jaringan untuk $N$ sampel data adalah:
+\begin{equation*}
+    H^{(L)} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}, \qquad \hat{Y} = f_{\mathrm{sig}}\!\left( H^{(L)} \right) \in (0, 1)^{N \times n_L}.
+\end{equation*}
+Diberikan matriks target observasi $Y \in \mathbb{R}^{N \times n_L}$ dengan elemen ke-$(i, j)$ adalah $y_{i, j}$. Kualitas prediksi diukur menggunakan fungsi objektif (\textit{loss function}) \textit{Mean Squared Error} (MSE):
 \begin{equation}
-    \mathcal{L} = \frac{1}{2N} \left\| Y - \hat{Y} \right\|_F^2 = \frac{1}{2N} \sum_{i=1}^N \sum_{j=1}^{n_L} \left( y_{i, j} - \hat{y}_{i, j} \right)^2, \label{eq:bab2_loss_mse}
+    \mathcal{L} = \frac{1}{2N} \sum_{i=1}^N \sum_{j=1}^{n_L} \left( y_{i, j} - \hat{y}_{i, j} \right)^2, \label{eq:bab2_loss_mse}
 \end{equation}
 di mana faktor $\frac{1}{2}$ disertakan untuk menyederhanakan koefisien saat proses diferensiasi terhadap $\hat{Y}$.
 
-% =========================================================================
-% II.2 BACKWARD PROPAGATION PADA DNN DETERMINISTIK
-% =========================================================================
-\section{\textit{Backward Propagation} pada DNN Deterministik}
-\label{sec:backprop_det}
-
-% -------------------------------------------------------------------------
-\subsection{Algoritma \textit{Gradient Descent}}
-\label{subsec:gd_det}
-
-Pelatihan jaringan bertujuan meminimumkan fungsi objektif $\mathcal{L}$ terhadap seluruh parameter bobot dan bias. Dengan menggunakan algoritma \textit{Gradient Descent} dan laju pembelajaran (\textit{learning rate}) $\eta > 0$, pembaruan parameter pada setiap iterasi ke-$t$ dirumuskan sebagai:
-\begin{align}
-    W^{(\ell)}_{t+1} &= W^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial W^{(\ell)}_t}, \label{eq:bab2_gd_W} \\
-    \mathbf{b}^{(\ell)}_{t+1} &= \mathbf{b}^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}_t}, \label{eq:bab2_gd_b}
-\end{align}
-untuk setiap lapisan $\ell \in \{1, 2, \dots, L\}$. Gradien pada Persamaan~\eqref{eq:bab2_gd_W}--\eqref{eq:bab2_gd_b} dihitung secara efisien dari lapisan keluaran mundur menuju lapisan masukan melalui metode \textit{backward propagation} berbasis aturan rantai (\textit{chain rule}).
-
-% -------------------------------------------------------------------------
-\subsection{Turunan Parameter pada Layer Output (\texorpdfstring{$\ell = L$}{l = L})}
-\label{subsec:backprop_det_L}
-
-\begin{lemma}
-\label{lem:dL_dYhat_det}
-Diberikan matriks target $Y \in \mathbb{R}^{N \times n_L}$, matriks prediksi $\hat{Y} \in \mathbb{R}^{N \times n_L}$ pada Persamaan~\eqref{eq:bab2_output_batch}, dan fungsi objektif $\mathcal{L}$ pada Persamaan~\eqref{eq:bab2_loss_mse}. Turunan parsial $\mathcal{L}$ terhadap $\hat{Y}$ adalah:
+Pelatihan jaringan bertujuan meminimumkan fungsi objektif $\mathcal{L}$ terhadap himpunan parameter model. Menggunakan algoritma \textit{Gradient Descent} dengan laju pembelajaran (\textit{learning rate}) $\eta > 0$, pembaruan setiap parameter model $\theta$ pada iterasi ke-$t$ dirumuskan secara umum sebagai:
 \begin{equation}
-    \frac{\partial \mathcal{L}}{\partial \hat{Y}} = \frac{1}{N} \left( \hat{Y} - Y \right) \in \mathbb{R}^{N \times n_L}. \label{eq:bab2_dL_dYhat}
+    \theta_{t+1} = \theta_t - \eta \frac{\partial \mathcal{L}}{\partial \theta_t}, \label{eq:bab2_gd_umum}
 \end{equation}
-\end{lemma}
-\begin{proof}
-Turunan fungsi skalar $\mathcal{L}$ terhadap matriks $\hat{Y}$ didefinisikan sebagai matriks yang elemen ke-$(i, j)$-nya adalah $\frac{\partial \mathcal{L}}{\partial \hat{y}_{i, j}}$:
-\begin{equation*}
-    \frac{\partial \mathcal{L}}{\partial \hat{Y}} = \begin{bmatrix}
-        \frac{\partial \mathcal{L}}{\partial \hat{y}_{1, 1}} & \frac{\partial \mathcal{L}}{\partial \hat{y}_{1, 2}} & \dots & \frac{\partial \mathcal{L}}{\partial \hat{y}_{1, n_L}} \\
-        \frac{\partial \mathcal{L}}{\partial \hat{y}_{2, 1}} & \frac{\partial \mathcal{L}}{\partial \hat{y}_{2, 2}} & \dots & \frac{\partial \mathcal{L}}{\partial \hat{y}_{2, n_L}} \\
-        \vdots & \vdots & \ddots & \vdots \\
-        \frac{\partial \mathcal{L}}{\partial \hat{y}_{N, 1}} & \frac{\partial \mathcal{L}}{\partial \hat{y}_{N, 2}} & \dots & \frac{\partial \mathcal{L}}{\partial \hat{y}_{N, n_L}}
-    \end{bmatrix} \in \mathbb{R}^{N \times n_L}.
-\end{equation*}
-Dengan menerapkan aturan rantai pada $\mathcal{L} = \frac{1}{2N} \sum_{p=1}^N \sum_{q=1}^{n_L} (y_{p, q} - \hat{y}_{p, q})^2$, hanya suku dengan $(p, q) = (i, j)$ yang bergantung pada $\hat{y}_{i, j}$, sehingga:
-\begin{equation*}
-    \frac{\partial \mathcal{L}}{\partial \hat{y}_{i, j}} = \frac{1}{2N} \cdot 2\left(y_{i, j} - \hat{y}_{i, j}\right) \cdot (-1) = \frac{1}{N} \left(\hat{y}_{i, j} - y_{i, j}\right).
-\end{equation*}
-Menyusun seluruh elemen tersebut kembali ke dalam bentuk matriks menghasilkan $\frac{\partial \mathcal{L}}{\partial \hat{Y}} = \frac{1}{N} (\hat{Y} - Y)$.
-\end{proof}
-
-\begin{lemma}
-\label{lem:grad_output_det}
-Pada lapisan keluaran $\ell = L$ dengan $\hat{Y} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}$, gradien fungsi objektif $\mathcal{L}$ terhadap matriks bobot $W^{(L)} \in \mathbb{R}^{n_{L-1} \times n_L}$ dan vektor bias $\mathbf{b}^{(L)} \in \mathbb{R}^{1 \times n_L}$ adalah:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial W^{(L)}} &= \frac{1}{N} \left( X^{(L-1)} \right)^T \left( \hat{Y} - Y \right) \in \mathbb{R}^{n_{L-1} \times n_L}, \label{eq:bab2_grad_WL} \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L)}} &= \frac{1}{N} \mathbf{1}_N^T \left( \hat{Y} - Y \right) \in \mathbb{R}^{1 \times n_L}. \label{eq:bab2_grad_bL}
-\end{align}
-\end{lemma}
-\begin{proof}
-Karena $\hat{y}_{i, j} = \sum_{k=1}^{n_{L-1}} x^{(L-1)}_{i, k} w^{(L)}_{k, j} + b^{(L)}_j$, dengan aturan rantai untuk setiap elemen $(k, j)$:
-\begin{equation*}
-    \frac{\partial \mathcal{L}}{\partial w^{(L)}_{k, j}} = \sum_{i=1}^N \frac{\partial \mathcal{L}}{\partial \hat{y}_{i, j}} \frac{\partial \hat{y}_{i, j}}{\partial w^{(L)}_{k, j}} = \sum_{i=1}^N \frac{\partial \mathcal{L}}{\partial \hat{y}_{i, j}} x^{(L-1)}_{i, k} = \left[ \left( X^{(L-1)} \right)^T \frac{\partial \mathcal{L}}{\partial \hat{Y}} \right]_{k, j}.
-\end{equation*}
-Substitusi Lemma~\ref{lem:dL_dYhat_det} menghasilkan $\frac{\partial \mathcal{L}}{\partial W^{(L)}} = \frac{1}{N} (X^{(L-1)})^T (\hat{Y} - Y)$. Serupa dengan itu, untuk setiap elemen bias $b^{(L)}_j$:
-\begin{equation*}
-    \frac{\partial \mathcal{L}}{\partial b^{(L)}_j} = \sum_{i=1}^N \frac{\partial \mathcal{L}}{\partial \hat{y}_{i, j}} \frac{\partial \hat{y}_{i, j}}{\partial b^{(L)}_j} = \sum_{i=1}^N \frac{\partial \mathcal{L}}{\partial \hat{y}_{i, j}} \cdot 1 = \left[ \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial \hat{Y}} \right]_{1, j},
-\end{equation*}
-yang dalam bentuk vektor memberikan $\frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L)}} = \frac{1}{N} \mathbf{1}_N^T (\hat{Y} - Y)$.
-\end{proof}
-
-% -------------------------------------------------------------------------
-\subsection{Turunan Parameter pada \textit{Hidden Layer} (\texorpdfstring{$\ell = L-1, \dots, 1$}{l = L-1, ..., 1})}
-\label{subsec:backprop_det_hidden}
-
-Pada \textit{hidden layer} $\ell \in \{L-1, \dots, 2, 1\}$, keluaran aktivasi dinyatakan sebagai:
-\begin{equation}
-    X^{(\ell)} = f^{(\ell)}\!\left( H^{(\ell)} \right), \qquad H^{(\ell)} = X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)} \in \mathbb{R}^{N \times n_\ell}. \label{eq:bab2_hidden_det}
-\end{equation}
-Untuk melihat pola rekursif perambatan galat dari lapisan $\ell = L$, pertama ditinjau lapisan $\ell = L - 1$. Gradien fungsi objektif terhadap fitur aktivasi $X^{(L-1)}$ diperoleh melalui aturan rantai terhadap $\hat{Y} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}$:
-\begin{equation}
-    \frac{\partial \mathcal{L}}{\partial X^{(L-1)}} = \frac{\partial \mathcal{L}}{\partial \hat{Y}} \left( W^{(L)} \right)^T = \frac{1}{N} \left( \hat{Y} - Y \right) \left( W^{(L)} \right)^T \in \mathbb{R}^{N \times n_{L-1}}. \label{eq:bab2_dL_dXLprev_det}
-\end{equation}
-Selanjutnya, gradien terhadap pra-aktivasi $H^{(L-1)}$, bobot $W^{(L-1)}$, bias $\mathbf{b}^{(L-1)}$, serta fitur lapisan sebelumnya $X^{(L-2)}$ adalah:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial H^{(L-1)}} &= \frac{\partial \mathcal{L}}{\partial X^{(L-1)}} \odot {f^{(L-1)}}'\!\left( H^{(L-1)} \right) \in \mathbb{R}^{N \times n_{L-1}}, \\
-    \frac{\partial \mathcal{L}}{\partial W^{(L-1)}} &= \left( X^{(L-2)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L-1)}} \in \mathbb{R}^{n_{L-2} \times n_{L-1}}, \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L-1)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L-1)}} \in \mathbb{R}^{1 \times n_{L-1}}, \\
-    \frac{\partial \mathcal{L}}{\partial X^{(L-2)}} &= \frac{\partial \mathcal{L}}{\partial H^{(L-1)}} \left( W^{(L-1)} \right)^T \in \mathbb{R}^{N \times n_{L-2}},
-\end{align}
-di mana $\odot$ menyatakan perkalian elemen-demi-elemen (\textit{Hadamard product}). Pada lapisan $\ell = L - 2$, proses yang sama diteruskan menggunakan $\frac{\partial \mathcal{L}}{\partial X^{(L-2)}}$:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial H^{(L-2)}} &= \frac{\partial \mathcal{L}}{\partial X^{(L-2)}} \odot {f^{(L-2)}}'\!\left( H^{(L-2)} \right) \in \mathbb{R}^{N \times n_{L-2}}, \\
-    \frac{\partial \mathcal{L}}{\partial W^{(L-2)}} &= \left( X^{(L-3)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L-2)}} \in \mathbb{R}^{n_{L-3} \times n_{L-2}}, \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L-2)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L-2)}} \in \mathbb{R}^{1 \times n_{L-2}}, \\
-    \frac{\partial \mathcal{L}}{\partial X^{(L-3)}} &= \frac{\partial \mathcal{L}}{\partial H^{(L-2)}} \left( W^{(L-2)} \right)^T \in \mathbb{R}^{N \times n_{L-3}}.
-\end{align}
-Pola rekursif tersebut dapat dirumuskan secara umum melalui Teorema~\ref{thm:backprop_det_umum}.
-
-\begin{teorema}[\textit{Backward Propagation} Umum pada DNN Deterministik]
-\label{thm:backprop_det_umum}
-Untuk setiap \textit{hidden layer} $\ell \in \{L-1, L-2, \dots, 1\}$ dengan kondisi batas $X^{(0)} = X \in \mathbb{R}^{N \times D}$ dan inisialisasi $\frac{\partial \mathcal{L}}{\partial X^{(L-1)}} = \frac{1}{N}(\hat{Y} - Y)(W^{(L)})^T$, gradien fungsi objektif $\mathcal{L}$ terhadap parameter bobot dan bias serta perambatan galat ke lapisan sebelumnya memenuhi:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial X^{(\ell)}} \odot {f^{(\ell)}}'\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell}, \label{eq:bab2_det_dL_dH} \\
-    \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} &= \left( X^{(\ell-1)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \label{eq:bab2_det_dL_dW} \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{1 \times n_\ell}, \label{eq:bab2_det_dL_db} \\
-    \frac{\partial \mathcal{L}}{\partial X^{(\ell-1)}} &= \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \left( W^{(\ell)} \right)^T \in \mathbb{R}^{N \times n_{\ell-1}}. \label{eq:bab2_det_dL_dXprev}
-\end{align}
-\end{teorema}
-\begin{proof}
-Karena $X^{(\ell)} = f^{(\ell)}(H^{(\ell)})$ diterapkan secara \textit{element-wise}, untuk setiap elemen $(i, j)$ berlaku $\frac{\partial x^{(\ell)}_{i, j}}{\partial h^{(\ell)}_{i, j}} = {f^{(\ell)}}'(h^{(\ell)}_{i, j})$ sehingga $\frac{\partial \mathcal{L}}{\partial h^{(\ell)}_{i, j}} = \frac{\partial \mathcal{L}}{\partial x^{(\ell)}_{i, j}} {f^{(\ell)}}'(h^{(\ell)}_{i, j})$, yang dalam bentuk matriks memberikan Persamaan~\eqref{eq:bab2_det_dL_dH}. Selanjutnya, dari hubungan linier $H^{(\ell)} = X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)}$, analog dengan pembuktian Lemma~\ref{lem:grad_output_det}, turunan terhadap $W^{(\ell)}$, $\mathbf{b}^{(\ell)}$, dan $X^{(\ell-1)}$ masing-masing adalah $(X^{(\ell-1)})^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}}$, $\mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}}$, dan $\frac{\partial \mathcal{L}}{\partial H^{(\ell)}}(W^{(\ell)})^T$.
-\end{proof}
+di mana gradien $\frac{\partial \mathcal{L}}{\partial \theta_t}$ dihitung secara mundur dari lapisan keluaran menuju lapisan masukan melalui aturan rantai (\textit{backward propagation}).
 
 % =========================================================================
-% II.3 DEEP NEURAL NETWORK DENGAN BOBOT BERDISTRIBUSI NORMAL
+% II.3 REPARAMETERIZATION TRICK PADA BOBOT BERDISTRIBUSI NORMAL
 % =========================================================================
-\section{\textit{Deep Neural Network} dengan Bobot Berdistribusi Normal}
-\label{sec:dnn_distribusi}
+\section{\textit{Reparameterization Trick} pada Bobot Berdistribusi Normal}
+\label{sec:reparam_trick}
 
-Pada model DNN deterministik, setiap bobot $w^{(\ell)}_{k, j}$ bernilai skalar tunggal sehingga model hanya menghasilkan prediksi titik tanpa ukuran ketidakpastian. Untuk memodelkan ketidakpastian parameter jaringan, setiap bobot pada penelitian ini dimodelkan sebagai peubah acak yang mengikuti distribusi Normal, yaitu $w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left(\mu^{(\ell)}_{k, j}, (\sigma^{(\ell)}_{k, j})^2\right)$.
+Pada model DNN konvensional, setiap bobot $w^{(\ell)}_{k, j}$ bernilai skalar tunggal sehingga tidak memodelkan ketidakpastian parameter. Untuk merepresentasikan ketidakpastian parameter jaringan, setiap bobot dimodelkan sebagai peubah acak berdistribusi Normal $w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left(\mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2\right)$.
 
-% -------------------------------------------------------------------------
-\subsection{Bobot Berdistribusi Normal dan \textit{Reparameterization Trick}}
-\label{subsec:reparameterization_trick}
+Apabila matriks bobot $W^{(\ell)}$ diambil sampelnya secara langsung dari distribusi Normal, operasi pengambilan sampel acak tersebut tidak terdiferensialkan terhadap parameter distribusi rata-rata dan simpangan bakunya, sehingga aliran gradien saat pelatihan terputus. Permasalahan ini diselesaikan melalui \textit{reparameterization trick}, yakni memisahkan komponen parameter deterministik dari sumber keacakan Normal Baku.
 
-Apabila bobot $w^{(\ell)}_{k, j}$ diambil sampelnya langsung dari $\mathcal{N}(\mu^{(\ell)}_{k, j}, (\sigma^{(\ell)}_{k, j})^2)$, operasi pengambilan sampel acak tersebut tidak terdiferensialkan terhadap parameter distribusi $\mu^{(\ell)}_{k, j}$ dan $\sigma^{(\ell)}_{k, j}$, sehingga aliran gradien \textit{backward propagation} terputus. Permasalahan ini diselesaikan dengan \textit{reparameterization trick}, yakni memisahkan komponen deterministik $(\mu, \sigma)$ dari sumber keacakan baku $z \sim \mathcal{N}(0, 1)$. Formulasi \textit{reparameterization trick} dapat ditinjau secara berjenjang sebagai berikut.
-
-\paragraph{1. Tinjau Satu Bobot}
-Merujuk pada Definisi~\ref{def:normal_univariat}, untuk setiap bobot $w^{(\ell)}_{k, j}$ pada lapisan $\ell \in \{1, \dots, L\}$ ($k = 1, \dots, n_{\ell-1}$; $j = 1, \dots, n_\ell$) yang berdistribusi Normal dengan rata-rata $\mu^{(\ell)}_{k, j} \in \mathbb{R}$ dan variansi $\left(\sigma^{(\ell)}_{k, j}\right)^2 > 0$:
-\begin{equation}
-    w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left( \mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2 \right). \label{eq:bab2_w_gaussian}
-\end{equation}
-Melalui standardisasi (\textit{reparameterization}) memakai peubah acak Normal Baku $z^{(\ell)}_{k, j} \sim \mathcal{N}(0, 1)$, diperoleh transformasi ekuivalen:
-\begin{equation}
-    z^{(\ell)}_{k, j} = \frac{w^{(\ell)}_{k, j} - \mu^{(\ell)}_{k, j}}{\sigma^{(\ell)}_{k, j}} \sim \mathcal{N}(0, 1) \quad \Longleftrightarrow \quad w^{(\ell)}_{k, j} = \mu^{(\ell)}_{k, j} + \sigma^{(\ell)}_{k, j} z^{(\ell)}_{k, j}, \label{eq:bab2_reparam_scalar}
-\end{equation}
-yang bersifat terdiferensialkan terhadap parameter distribusi $\mu^{(\ell)}_{k, j}$ dan $\sigma^{(\ell)}_{k, j}$ dengan turunan parsial lokal:
-\begin{equation}
-    \frac{\partial w^{(\ell)}_{k, j}}{\partial \mu^{(\ell)}_{k, j}} = 1, \qquad \frac{\partial w^{(\ell)}_{k, j}}{\partial \sigma^{(\ell)}_{k, j}} = z^{(\ell)}_{k, j}. \label{eq:bab2_local_deriv_w}
-\end{equation}
-
-\paragraph{2. Tinjau Satu Neuron}
-Merujuk pada Definisi~\ref{def:normal_multivariat} dan Teorema~\ref{thm:mvn_afin_diag}, untuk neuron ke-$j$ pada lapisan $\ell$, vektor bobot $\mathbf{w}^{(\ell)}_j \in \mathbb{R}^{n_{\ell-1} \times 1}$ berdistribusi Normal Multivariat dengan vektor rata-rata $\boldsymbol{\mu}^{(\ell)}_j \in \mathbb{R}^{n_{\ell-1} \times 1}$ dan matriks kovariansi diagonal $D^{(\ell)}_j \in \mathbb{R}^{n_{\ell-1} \times n_{\ell-1}}$ (karena bobot antar fitur diasumsikan saling bebas):
-\begin{equation}
-    \underbrace{\begin{bmatrix} w^{(\ell)}_{1, j} \\ w^{(\ell)}_{2, j} \\ \vdots \\ w^{(\ell)}_{n_{\ell-1}, j} \end{bmatrix}}_{\mathbf{w}^{(\ell)}_j} \sim \mathcal{N}\!\left(
-    \underbrace{\begin{bmatrix} \mu^{(\ell)}_{1, j} \\ \mu^{(\ell)}_{2, j} \\ \vdots \\ \mu^{(\ell)}_{n_{\ell-1}, j} \end{bmatrix}}_{\boldsymbol{\mu}^{(\ell)}_j}, \;
-    \underbrace{\begin{bmatrix}
-        \left(\sigma^{(\ell)}_{1, j}\right)^2 & 0 & \dots & 0 \\
-        0 & \left(\sigma^{(\ell)}_{2, j}\right)^2 & \dots & 0 \\
-        \vdots & \vdots & \ddots & \vdots \\
-        0 & 0 & \dots & \left(\sigma^{(\ell)}_{n_{\ell-1}, j}\right)^2
-    \end{bmatrix}}_{D^{(\ell)}_j}
-    \right). \label{eq:bab2_w_mvn}
-\end{equation}
-Standardisasi terhadap vektor Normal Multivariat Baku $\mathbf{z}^{(\ell)}_j = [z^{(\ell)}_{1, j}, z^{(\ell)}_{2, j}, \dots, z^{(\ell)}_{n_{\ell-1}, j}]^T \sim \mathcal{N}(\mathbf{0}, I_{n_{\ell-1}})$ dirumuskan sebagai:
-\begin{equation}
-    \mathbf{z}^{(\ell)}_j = \left(D^{(\ell)}_j\right)^{-1/2} \left( \mathbf{w}^{(\ell)}_j - \boldsymbol{\mu}^{(\ell)}_j \right) \quad \Longleftrightarrow \quad \mathbf{w}^{(\ell)}_j = \boldsymbol{\mu}^{(\ell)}_j + \left(D^{(\ell)}_j\right)^{1/2} \mathbf{z}^{(\ell)}_j. \label{eq:bab2_mvn_reparam_vec}
-\end{equation}
-Karena $\left(D^{(\ell)}_j\right)^{1/2} = \mathrm{diag}\!\left(\sigma^{(\ell)}_{1, j}, \dots, \sigma^{(\ell)}_{n_{\ell-1}, j}\right)$ merupakan matriks diagonal, perkalian matriks $\left(D^{(\ell)}_j\right)^{1/2} \mathbf{z}^{(\ell)}_j$ ekuivalen dengan perkalian elemen-demi-elemen ($\odot$):
-\begin{equation}
-    \mathbf{w}^{(\ell)}_j = \begin{bmatrix} \mu^{(\ell)}_{1, j} \\ \mu^{(\ell)}_{2, j} \\ \vdots \\ \mu^{(\ell)}_{n_{\ell-1}, j} \end{bmatrix}
-    +
-    \begin{bmatrix} \sigma^{(\ell)}_{1, j} \\ \sigma^{(\ell)}_{2, j} \\ \vdots \\ \sigma^{(\ell)}_{n_{\ell-1}, j} \end{bmatrix}
-    \odot
-    \begin{bmatrix} z^{(\ell)}_{1, j} \\ z^{(\ell)}_{2, j} \\ \vdots \\ z^{(\ell)}_{n_{\ell-1}, j} \end{bmatrix}
-    = \boldsymbol{\mu}^{(\ell)}_j + \boldsymbol{\sigma}^{(\ell)}_j \odot \mathbf{z}^{(\ell)}_j. \label{eq:bab2_diag_to_hadamard}
-\end{equation}
-
-\paragraph{3. Tinjau Satu Layer}
-Dengan menggabungkan seluruh kolom neuron ($j = 1, \dots, n_\ell$) ke dalam matriks bobot $W^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ pada lapisan $\ell \in \{1, \dots, L\}$:
-\begin{align}
-    \underbrace{\begin{bmatrix}
-        w^{(\ell)}_{1, 1} & \dots & w^{(\ell)}_{1, n_\ell} \\
-        \vdots & \ddots & \vdots \\
-        w^{(\ell)}_{n_{\ell-1}, 1} & \dots & w^{(\ell)}_{n_{\ell-1}, n_\ell}
-    \end{bmatrix}}_{W^{(\ell)}}
-    &=
-    \underbrace{\begin{bmatrix}
-        \mu^{(\ell)}_{1, 1} & \dots & \mu^{(\ell)}_{1, n_\ell} \\
-        \vdots & \ddots & \vdots \\
-        \mu^{(\ell)}_{n_{\ell-1}, 1} & \dots & \mu^{(\ell)}_{n_{\ell-1}, n_\ell}
-    \end{bmatrix}}_{M^{(\ell)}} \nonumber \\
-    &\quad +
-    \underbrace{\begin{bmatrix}
-        \sigma^{(\ell)}_{1, 1} & \dots & \sigma^{(\ell)}_{1, n_\ell} \\
-        \vdots & \ddots & \vdots \\
-        \sigma^{(\ell)}_{n_{\ell-1}, 1} & \dots & \sigma^{(\ell)}_{n_{\ell-1}, n_\ell}
-    \end{bmatrix}}_{\Sigma^{(\ell)}}
-    \odot
-    \underbrace{\begin{bmatrix}
-        z^{(\ell)}_{1, 1} & \dots & z^{(\ell)}_{1, n_\ell} \\
-        \vdots & \ddots & \vdots \\
-        z^{(\ell)}_{n_{\ell-1}, 1} & \dots & z^{(\ell)}_{n_{\ell-1}, n_\ell}
-    \end{bmatrix}}_{Z^{(\ell)}}, \label{eq:bab2_matrices_W_M_Sigma_Z}
-\end{align}
-diperoleh representasi ringkas matriks bobot tereparameterisasi pada lapisan $\ell$:
+Untuk satu lapisan $\ell \in \{1, \dots, L\}$, diasumsikan seluruh elemen bobot $w^{(\ell)}_{k, j}$ pada matriks bobot $W^{(\ell)}$ berukuran $n_{\ell-1} \times n_\ell$ saling bebas stokastik dan berdistribusi $w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left(\mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2\right)$ ($k = 1, \dots, n_{\ell-1}$; $j = 1, \dots, n_\ell$). Merujuk pada Definisi~\ref{def:normal_univariat} dan Teorema~\ref{thm:mvn_afin_diag}, diperoleh representasi matriks bobot tereparameterisasi untuk satu lapisan:
 \begin{equation}
     W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \qquad Z^{(\ell)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1). \label{eq:bab2_matrix_W_reparam}
 \end{equation}
-Di sini $M^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks rata-rata bobot dan $\Sigma^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks simpangan baku bobot. Keduanya menjadi parameter terlatih (\textit{learnable parameters}) bersama vektor bias $\mathbf{b}^{(\ell)}$.
-
-% -------------------------------------------------------------------------
-\subsection{\textit{Forward Propagation} pada Bobot Berdistribusi}
-\label{subsec:forward_reparam}
-
-Dengan mensubstitusikan Persamaan~\eqref{eq:bab2_reparam_scalar}--\eqref{eq:bab2_matrix_W_reparam} ke dalam formulasi \textit{forward propagation} DNN pada Subbab~\ref{subsec:dnn_forward_det}, perambatan maju pada bobot berdistribusi dirumuskan sebagai berikut:
-
-\paragraph{1. Tinjau Satu Neuron}
-Untuk neuron ke-$j$ pada lapisan $\ell$ terhadap sampel data ke-$i$:
-\begin{align}
-    h^{(\ell)}_{i, j} &= \sum_{k=1}^{n_{\ell-1}} x^{(\ell-1)}_{i, k} \left( \mu^{(\ell)}_{k, j} + \sigma^{(\ell)}_{k, j} z^{(\ell)}_{k, j} \right) + b^{(\ell)}_j, \label{eq:bab2_fwd_reparam_scalar_h} \\
-    x^{(\ell)}_{i, j} &= f^{(\ell)}\!\left( h^{(\ell)}_{i, j} \right). \label{eq:bab2_fwd_reparam_scalar_x}
-\end{align}
-
-\paragraph{2. Tinjau Satu Data}
-Transformasi vektor baris pada lapisan $\ell$ untuk sampel data ke-$i$:
-\begin{align}
-    \mathbf{h}^{(\ell)}_i &= \mathbf{x}^{(\ell-1)}_i \left( M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \right) + \mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}, \label{eq:bab2_fwd_reparam_vec_h} \\
-    \mathbf{x}^{(\ell)}_i &= f^{(\ell)}\!\left( \mathbf{h}^{(\ell)}_i \right) \in \mathbb{R}^{1 \times n_\ell}. \label{eq:bab2_fwd_reparam_vec_x}
-\end{align}
-
-\paragraph{3. Tinjau $N$ Data (Tingkat \textit{Batch})}
-Dengan $X^{(0)} = X \in \mathbb{R}^{N \times D}$, operasi tingkat \textit{batch} pada lapisan $\ell$ dirumuskan sebagai:
-\begin{align}
-    H^{(\ell)} &= X^{(\ell-1)} \left( M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \right) + \mathbf{1}_N \mathbf{b}^{(\ell)} \in \mathbb{R}^{N \times n_\ell}, \label{eq:bab2_fwd_reparam_batch_h} \\
-    X^{(\ell)} &= f^{(\ell)}\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell}, \label{eq:bab2_fwd_reparam_batch_x}
-\end{align}
-dan pada lapisan keluaran ($\ell = L$) dengan aktivasi linier diperoleh prediksi:
-\begin{equation}
-    \hat{Y} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)} = X^{(L-1)} \left( M^{(L)} + \Sigma^{(L)} \odot Z^{(L)} \right) + \mathbf{1}_N \mathbf{b}^{(L)} \in \mathbb{R}^{N \times n_L}. \label{eq:bab2_output_reparam}
-\end{equation}
-
-% -------------------------------------------------------------------------
-\subsection{\textit{Backward Propagation} pada Bobot Berdistribusi}
-\label{subsec:backprop_reparam}
-
-Pada DNN dengan bobot berdistribusi, parameter yang diperbarui menggunakan \textit{Gradient Descent} pada setiap iterasi ke-$t$ dengan \textit{learning rate} $\eta > 0$ adalah matriks rata-rata $M^{(\ell)}$, matriks simpangan baku $\Sigma^{(\ell)}$, serta vektor bias $\mathbf{b}^{(\ell)}$:
-\begin{align}
-    M^{(\ell)}_{t+1} &= M^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial M^{(\ell)}_t}, \label{eq:bab2_gd_M} \\
-    \Sigma^{(\ell)}_{t+1} &= \Sigma^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}_t}, \label{eq:bab2_gd_Sigma} \\
-    \mathbf{b}^{(\ell)}_{t+1} &= \mathbf{b}^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}_t}. \label{eq:bab2_gd_b_reparam}
-\end{align}
-Pada setiap iterasi pelatihan ke-$t$, matriks acak $Z^{(\ell)} \sim \mathcal{N}(0, I)$ dibangkitkan satu kali saat \textit{forward pass} dan dipertahankan nilainya selama \textit{backward pass} pada iterasi tersebut untuk mengevaluasi gradien terhadap $M^{(\ell)}$ dan $\Sigma^{(\ell)}$.
-
-\begin{teorema}[Gradien Parameter pada Layer Output Bobot Berdistribusi]
-\label{thm:grad_output_reparam}
-Diberikan matriks prediksi $\hat{Y} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}$ dengan $W^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$ dan fungsi objektif MSE $\mathcal{L}$ pada Persamaan~\eqref{eq:bab2_loss_mse}. Gradien $\mathcal{L}$ terhadap $M^{(L)}$, $\Sigma^{(L)}$, dan $\mathbf{b}^{(L)}$ adalah:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial M^{(L)}} &= \frac{1}{N} \left( X^{(L-1)} \right)^T \left( \hat{Y} - Y \right) \in \mathbb{R}^{n_{L-1} \times n_L}, \label{eq:bab2_grad_ML} \\
-    \frac{\partial \mathcal{L}}{\partial \Sigma^{(L)}} &= \left[ \frac{1}{N} \left( X^{(L-1)} \right)^T \left( \hat{Y} - Y \right) \right] \odot Z^{(L)} \in \mathbb{R}^{n_{L-1} \times n_L}, \label{eq:bab2_grad_SigmaL} \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L)}} &= \frac{1}{N} \mathbf{1}_N^T \left( \hat{Y} - Y \right) \in \mathbb{R}^{1 \times n_L}. \label{eq:bab2_grad_bL_reparam}
-\end{align}
-\end{teorema}
-\begin{proof}
-Dari Lemma~\ref{lem:dL_dYhat_det} dan Lemma~\ref{lem:grad_output_det}, gradien terhadap $W^{(L)}$ dan $\mathbf{b}^{(L)}$ masing-masing adalah $\frac{\partial \mathcal{L}}{\partial W^{(L)}} = \frac{1}{N}(X^{(L-1)})^T(\hat{Y} - Y)$ dan $\frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L)}} = \frac{1}{N}\mathbf{1}_N^T(\hat{Y} - Y)$. Selanjutnya, untuk setiap elemen $w^{(L)}_{k, j} = \mu^{(L)}_{k, j} + \sigma^{(L)}_{k, j} z^{(L)}_{k, j}$, penerapan aturan rantai bersama Persamaan~\eqref{eq:bab2_local_deriv_w} memberikan:
-\begin{align*}
-    \frac{\partial \mathcal{L}}{\partial \mu^{(L)}_{k, j}} &= \frac{\partial \mathcal{L}}{\partial w^{(L)}_{k, j}} \frac{\partial w^{(L)}_{k, j}}{\partial \mu^{(L)}_{k, j}} = \frac{\partial \mathcal{L}}{\partial w^{(L)}_{k, j}} \cdot 1 = \frac{\partial \mathcal{L}}{\partial w^{(L)}_{k, j}}, \\
-    \frac{\partial \mathcal{L}}{\partial \sigma^{(L)}_{k, j}} &= \frac{\partial \mathcal{L}}{\partial w^{(L)}_{k, j}} \frac{\partial w^{(L)}_{k, j}}{\partial \sigma^{(L)}_{k, j}} = \frac{\partial \mathcal{L}}{\partial w^{(L)}_{k, j}} \cdot z^{(L)}_{k, j}.
-\end{align*}
-Menyusun seluruh elemen $(k, j)$ ke dalam bentuk matriks menghasilkan $\frac{\partial \mathcal{L}}{\partial M^{(L)}} = \frac{\partial \mathcal{L}}{\partial W^{(L)}}$ dan $\frac{\partial \mathcal{L}}{\partial \Sigma^{(L)}} = \frac{\partial \mathcal{L}}{\partial W^{(L)}} \odot Z^{(L)}$, sehingga Persamaan~\eqref{eq:bab2_grad_ML}--\eqref{eq:bab2_grad_bL_reparam} terbukti.
-\end{proof}
-
-Pada \textit{hidden layer} $\ell \in \{L-1, L-2, \dots, 1\}$, perambatan balik galat dari lapisan keluaran menuju fitur $X^{(L-1)}$ dievaluasi terhadap realisasi bobot aktif $W^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$:
-\begin{equation}
-    \frac{\partial \mathcal{L}}{\partial X^{(L-1)}} = \frac{1}{N} \left( \hat{Y} - Y \right) \left( W^{(L)} \right)^T \in \mathbb{R}^{N \times n_{L-1}}. \label{eq:bab2_dL_dXLprev_reparam}
-\end{equation}
-Untuk $\ell = L - 1$, gradien terhadap pra-aktivasi $H^{(L-1)}$ dan parameter lapisan $L - 1$ adalah:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial H^{(L-1)}} &= \frac{\partial \mathcal{L}}{\partial X^{(L-1)}} \odot {f^{(L-1)}}'\!\left( H^{(L-1)} \right), \\
-    \frac{\partial \mathcal{L}}{\partial W^{(L-1)}} &= \left( X^{(L-2)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L-1)}}, \\
-    \frac{\partial \mathcal{L}}{\partial M^{(L-1)}} &= \frac{\partial \mathcal{L}}{\partial W^{(L-1)}}, \qquad
-    \frac{\partial \mathcal{L}}{\partial \Sigma^{(L-1)}} = \frac{\partial \mathcal{L}}{\partial W^{(L-1)}} \odot Z^{(L-1)}, \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L-1)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L-1)}}, \qquad
-    \frac{\partial \mathcal{L}}{\partial X^{(L-2)}} = \frac{\partial \mathcal{L}}{\partial H^{(L-1)}} \left( W^{(L-1)} \right)^T.
-\end{align}
-Aturan yang sama berulang pada $\ell = L - 2$ dan seterusnya hingga $\ell = 1$, sebagaimana dirangkum dalam Teorema~\ref{thm:backprop_reparam_umum}.
-
-\begin{teorema}[\textit{Backward Propagation} Umum pada Bobot Berdistribusi]
-\label{thm:backprop_reparam_umum}
-Untuk setiap \textit{hidden layer} $\ell \in \{L-1, L-2, \dots, 1\}$ dengan bobot tereparameterisasi $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$, kondisi batas $X^{(0)} = X \in \mathbb{R}^{N \times D}$, dan $\frac{\partial \mathcal{L}}{\partial X^{(L-1)}} = \frac{1}{N}(\hat{Y} - Y)(W^{(L)})^T$, gradien fungsi objektif $\mathcal{L}$ terhadap $M^{(\ell)}$, $\Sigma^{(\ell)}$, dan $\mathbf{b}^{(\ell)}$ adalah:
-\begin{align}
-    \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial X^{(\ell)}} \odot {f^{(\ell)}}'\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell}, \label{eq:bab2_reparam_dL_dH} \\
-    \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} &= \left( X^{(\ell-1)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \label{eq:bab2_reparam_dL_dW} \\
-    \frac{\partial \mathcal{L}}{\partial M^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \label{eq:bab2_reparam_dL_dM} \\
-    \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \label{eq:bab2_reparam_dL_dSigma} \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{1 \times n_\ell}, \label{eq:bab2_reparam_dL_db} \\
-    \frac{\partial \mathcal{L}}{\partial X^{(\ell-1)}} &= \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \left( W^{(\ell)} \right)^T \in \mathbb{R}^{N \times n_{\ell-1}}. \label{eq:bab2_reparam_dL_dXprev}
-\end{align}
-\end{teorema}
-\begin{proof}
-Persamaan~\eqref{eq:bab2_reparam_dL_dH}, \eqref{eq:bab2_reparam_dL_dW}, \eqref{eq:bab2_reparam_dL_db}, dan \eqref{eq:bab2_reparam_dL_dXprev} mengikuti langsung Teorema~\ref{thm:backprop_det_umum} untuk realisasi matriks bobot $W^{(\ell)}$ pada iterasi bersangkutan. Selanjutnya, dengan menerapkan aturan rantai elemen-demi-elemen terhadap $w^{(\ell)}_{k, j} = \mu^{(\ell)}_{k, j} + \sigma^{(\ell)}_{k, j} z^{(\ell)}_{k, j}$ menggunakan Persamaan~\eqref{eq:bab2_local_deriv_w}, diperoleh $\frac{\partial \mathcal{L}}{\partial M^{(\ell)}} = \frac{\partial \mathcal{L}}{\partial W^{(\ell)}}$ dan $\frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}} = \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} \odot Z^{(\ell)}$.
-\end{proof}
-
-% =========================================================================
-% II.4 INFERENSI MONTE CARLO DAN ESTIMASI KETIDAKPASTIAN
-% =========================================================================
-\section{Inferensi \textit{Monte Carlo} dan Estimasi Ketidakpastian}
-\label{sec:mc_ketidakpastian}
-
-% -------------------------------------------------------------------------
-\subsection{\textit{Monte Carlo Sampling Forward Pass}}
-\label{subsec:mc_sampling}
-
-Setelah pelatihan selesai setelah $T$ iterasi, diperoleh parameter optimal yang dibekukan untuk setiap lapisan, yaitu $\left\{ M^{(\ell)*},\; \Sigma^{(\ell)*},\; \mathbf{b}^{(\ell)*} \right\}_{\ell=1}^L$. Untuk melakukan prediksi sekaligus mengukur ketidakpastian pada matriks data masukan $X_* \in \mathbb{R}^{N_* \times D}$ (baik data latih maupun data uji baru), dilakukan inferensi \textit{Monte Carlo} sebanyak $S$ realisasi ($s = 1, 2, \dots, S$). Pada setiap realisasi ke-$s$, dibangkitkan matriks variabel acak Normal Baku $Z^{(\ell, s)}$ untuk seluruh lapisan $\ell \in \{1, \dots, L\}$:
-\begin{equation}
-    Z^{(\ell, s)} = \begin{bmatrix}
-        z_{1, 1}^{(\ell, s)} & z_{1, 2}^{(\ell, s)} & \dots & z_{1, n_\ell}^{(\ell, s)} \\
-        \vdots & \vdots & \ddots & \vdots \\
-        z_{n_{\ell-1}, 1}^{(\ell, s)} & z_{n_{\ell-1}, 2}^{(\ell, s)} & \dots & z_{n_{\ell-1}, n_\ell}^{(\ell, s)}
-    \end{bmatrix} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \qquad z_{k, j}^{(\ell, s)} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1). \label{eq:bab2_mc_z}
-\end{equation}
-Komputasi \textit{forward pass} ke-$s$ dengan $X_*^{(0, s)} = X_*$ dijalankan tanpa \textit{backward pass} sebagai berikut:
-\begin{align}
-    W^{(\ell, s)} &= M^{(\ell)*} + \Sigma^{(\ell)*} \odot Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \qquad \ell = 1, \dots, L, \label{eq:bab2_mc_W} \\
-    H^{(\ell, s)} &= X_*^{(\ell-1, s)} W^{(\ell, s)} + \mathbf{1}_{N_*} \mathbf{b}^{(\ell)*} \in \mathbb{R}^{N_* \times n_\ell}, \qquad \ell = 1, \dots, L - 1, \label{eq:bab2_mc_H} \\
-    X_*^{(\ell, s)} &= f^{(\ell)}\!\left( H^{(\ell, s)} \right) \in \mathbb{R}^{N_* \times n_\ell}, \qquad \ell = 1, \dots, L - 1, \label{eq:bab2_mc_X} \\
-    \hat{Y}_*^{(s)} &= X_*^{(L-1, s)} W^{(L, s)} + \mathbf{1}_{N_*} \mathbf{b}^{(L)*} \in \mathbb{R}^{N_* \times n_L}. \label{eq:bab2_mc_Yhat}
-\end{align}
-Proses ini menghasilkan himpunan $S$ sampel prediksi $\left\{ \hat{Y}_*^{(1)}, \hat{Y}_*^{(2)}, \dots, \hat{Y}_*^{(S)} \right\}$ yang merepresentasikan distribusi empiris keluaran model akibat ketidakpastian pada bobot jaringan.
-
-% -------------------------------------------------------------------------
-\subsection{Statistik Prediksi, Interval Persentil, dan Pita Ketidakpastian}
-\label{subsec:statistik_persentil}
-
-Untuk setiap sampel data ke-$i$ ($i = 1, \dots, N_*$) dan komponen keluaran ke-$j$ ($j = 1, \dots, n_L$), dari $S$ realisasi prediksi $\left\{ \hat{y}_{i, j}^{(1)}, \dots, \hat{y}_{i, j}^{(S)} \right\}$ dihitung nilai prediksi rata-rata (\textit{Monte Carlo mean}) dan simpangan baku sampel:
-\begin{equation}
-    \bar{\hat{y}}_{i, j} = \frac{1}{S} \sum_{s=1}^S \hat{y}_{i, j}^{(s)}, \qquad
-    s_{\hat{y}, i, j} = \sqrt{\frac{1}{S - 1} \sum_{s=1}^S \left( \hat{y}_{i, j}^{(s)} - \bar{\hat{y}}_{i, j} \right)^2}. \label{eq:bab2_mc_mean_std}
-\end{equation}
-
-Karena transformasi melewati fungsi aktivasi non-linier seperti \textit{Sigmoid} atau ReLU dapat membuat distribusi keluaran $\hat{y}_{i, j}^{(s)}$ bersifat tidak simetris (tidak lagi berdistribusi Normal), batas bawah dan batas atas \textbf{pita ketidakpastian} (\textit{uncertainty band}) dibentuk secara non-parametrik menggunakan \textbf{persentil empiris}. Misalkan $S$ nilai prediksi tersebut diurutkan dari terkecil hingga terbesar menjadi $u_1 \le u_2 \le \dots \le u_S$. Letak persentil ke-$q$ ($q \in [0, 100]$) ditentukan oleh:
-\begin{equation}
-    r = \frac{q}{100}(S + 1) = m + d, \label{eq:bab2_letak_persentil}
-\end{equation}
-dengan $m = \lfloor r \rfloor$ menyatakan bagian bulat dan $d = r - m \in [0, 1)$ menyatakan bagian desimal. Nilai persentil ke-$q$ untuk data ke-$i$ dan komponen ke-$j$, dinotasikan $P_{q, i, j}$, dihitung melalui interpolasi linier:
-\begin{equation}
-    P_{q, i, j} = \begin{cases}
-        u_1, & m < 1, \\
-        u_m + d\,(u_{m+1} - u_m), & 1 \le m < S, \\
-        u_S, & m \ge S.
-    \end{cases} \label{eq:bab2_rumus_persentil}
-\end{equation}
-
-Berdasarkan Persamaan~\eqref{eq:bab2_rumus_persentil}, nilai tengah distribusi dinyatakan oleh median $P_{50, i, j}$, sedangkan pita ketidakpastian tingkat kepercayaan $(1 - \alpha) \times 100\%$ dibentuk oleh interval $[P_{100\alpha/2, i, j},\; P_{100(1 - \alpha/2), i, j}]$. Dalam penelitian ini dievaluasi dua interval pita utama yang representatif:
-\begin{align}
-    \text{Pita Ketidakpastian } 75\% &: \left[ P_{12{,}5,\; i, j},\; P_{87{,}5,\; i, j} \right], \label{eq:bab2_band_75} \\
-    \text{Pita Ketidakpastian } 95\% &: \left[ P_{2{,}5,\; i, j},\; P_{97{,}5,\; i, j} \right]. \label{eq:bab2_band_95}
-\end{align}
-Selain itu, untuk memastikan banyaknya sampel $S$ sudah memadai secara statistik, dilakukan analisis konvergensi pita dengan mengevaluasi nilai persentil batas atas ($P_{87{,}5}, P_{97{,}5}$) dan batas bawah ($P_{12{,}5}, P_{2{,}5}$) secara kumulatif pada setiap pertambahan iterasi $s = 1, 2, \dots, S$ hingga kedua batas pita mencapai kondisi stabil.
-
-% -------------------------------------------------------------------------
-\subsection{Metrik Evaluasi Akurasi dan Cakupan Pita}
-\label{subsec:metrik_evaluasi}
-
-Kinerja prediksi titik $\bar{\hat{y}}_i$ terhadap target sebenarnya $y_i$ pada data berdimensi keluaran skalar ($n_L = 1$) dievaluasi menggunakan \textit{Root Mean Squared Error} (RMSE), \textit{Mean Absolute Error} (MAE), koefisien determinasi ($R^2$), serta akurasi berbasis \textit{Weighted Absolute Percentage Error} (WAPE):
-\begin{align}
-    \mathrm{RMSE} &= \sqrt{\frac{1}{N_*} \sum_{i=1}^{N_*} \left( y_i - \bar{\hat{y}}_i \right)^2}, \qquad
-    \mathrm{MAE} = \frac{1}{N_*} \sum_{i=1}^{N_*} \left| y_i - \bar{\hat{y}}_i \right|, \label{eq:bab2_rmse_mae} \\
-    R^2 &= 1 - \frac{\sum_{i=1}^{N_*} \left( y_i - \bar{\hat{y}}_i \right)^2}{\sum_{i=1}^{N_*} \left( y_i - \bar{y} \right)^2}, \label{eq:bab2_r2} \\
-    \mathrm{Akurasi}_{1-\mathrm{WAPE}} &= \left( 1 - \frac{\sum_{i=1}^{N_*} \left| y_i - \bar{\hat{y}}_i \right|}{\sum_{i=1}^{N_*} |y_i|} \right) \times 100\%, \label{eq:bab2_wape}
-\end{align}
-dengan $\bar{y} = \frac{1}{N_*}\sum_{i=1}^{N_*} y_i$. Penggunaan formulasi $1 - \mathrm{WAPE}$ menghindari pembagian dengan nol apabila terdapat nilai target $y_i \approx 0$. Sementara itu, kualitas pita ketidakpastian tingkat $(1 - \alpha)$ diukur melalui rata-rata lebar pita dan cakupan empiris (\textit{empirical coverage}):
-\begin{align}
-    \overline{\mathrm{Lebar}}_{1-\alpha} &= \frac{1}{N_*} \sum_{i=1}^{N_*} \left( P_{100(1-\alpha/2), i} - P_{100\alpha/2, i} \right), \label{eq:bab2_lebar_pita} \\
-    \mathrm{Cakupan}_{1-\alpha} &= \frac{1}{N_*} \sum_{i=1}^{N_*} \mathbb{I}\!\left( P_{100\alpha/2, i} \le y_i \le P_{100(1-\alpha/2), i} \right) \times 100\%, \label{eq:bab2_cakupan_pita}
-\end{align}
-di mana $\mathbb{I}(\cdot)$ bernilai $1$ jika kondisi terpenuhi dan $0$ jika tidak. Model probabilistik yang terkalibrasi baik menghasilkan nilai $\mathrm{Cakupan}_{1-\alpha}$ yang mendekati tingkat kepercayaannya $(1-\alpha)\times 100\%$ dengan lebar pita yang proporsional terhadap tingkat keraguan model.
+Di sini $M^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks rata-rata bobot dan $\Sigma^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks simpangan baku bobot; keduanya menjadi parameter terlatih (\textit{learnable parameters}) bersama vektor bias $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$, sedangkan sumber keacakan $Z^{(\ell)}$ bersifat independen terhadap parameter yang dioptimasi.
