@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seminar Tugas Akhir I — Presentasi Padat (16 Slide)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <style>
+    :root {
+      --bg-stage: #eef1f5;
+      --slide-bg: #ffffff;
+      --navy: #1b365d;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --soft: #f8fafc;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-stage);
+      color: var(--text);
+      overflow: hidden;
+    }
+    .app {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 26px 10px;
+      min-height: 0;
+    }
+    .slide-frame {
+      width: min(100%, calc((100vh - 92px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: var(--slide-bg);
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.12);
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .left-bar {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      width: 1.4%;
+      background: var(--navy);
+    }
+    .top-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 0.55%;
+      background: var(--navy);
+    }
+    .slide-inner {
+      flex: 1;
+      padding: 3.8% 5.5% 4.8%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+    }
+    .slide-inner.top-align {
+      justify-content: flex-start;
+    }
+    .page-num {
+      position: absolute;
+      right: 3.8%;
+      bottom: 2.8%;
+      font-size: clamp(11px, 1.05vw, 14px);
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .section-tag {
+      font-size: clamp(9.5px, 0.88vw, 12px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.4%;
+    }
+    .cover-grid {
+      display: grid;
+      grid-template-columns: 1fr 22%;
+      align-items: center;
+      gap: 4%;
+      height: 100%;
+    }
+    .cover-logo-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .cover-logo {
+      width: 72%;
+      max-width: 170px;
+      height: auto;
+      object-fit: contain;
+      opacity: 0.92;
+    }
+    h1.cover-title {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(22px, 3.2vw, 46px);
+      line-height: 1.12;
+      color: var(--navy);
+      margin: 0 0 2.2%;
+    }
+    .divider {
+      width: 11%;
+      height: 4px;
+      background: var(--navy);
+      margin-bottom: 2.2%;
+    }
+    .cover-sub {
+      font-size: clamp(12px, 1.3vw, 19px);
+      line-height: 1.45;
+      color: var(--text);
+      margin-bottom: 2.5%;
+    }
+    .cover-meta {
+      font-size: clamp(11px, 1.1vw, 16px);
+      line-height: 1.55;
+      color: #374151;
+    }
+    h2.slide-title {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-size: clamp(18px, 2.1vw, 30px);
+      color: var(--navy);
+      margin: 0 0 0.6%;
+      line-height: 1.16;
+    }
+    .title-rule {
+      width: 5.5%;
+      height: 3px;
+      background: var(--navy);
+      margin-bottom: 1.5%;
+      flex-shrink: 0;
+    }
+    .points {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 0.85vw, 12px);
+      font-size: clamp(11px, 1.08vw, 15.5px);
+      line-height: 1.4;
+    }
+    .point-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+    .point-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: var(--navy);
+      margin-top: 0.5em;
+      flex-shrink: 0;
+    }
+    .split-50-50 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.5%;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+    .split-55-45 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr;
+      gap: 2.5%;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+    .split-60-40 {
+      display: grid;
+      grid-template-columns: 1.38fr 0.82fr;
+      gap: 2.4%;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+    .cols-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2%;
+      flex: 1;
+      min-height: 0;
+    }
+    .cols-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2%;
+      flex: 1;
+      min-height: 0;
+    }
+    .cols-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.8%;
+    }
+    .card {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 6px;
+      padding: 2.6% 3.4%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .card-label {
+      font-size: clamp(10px, 0.92vw, 13px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--navy);
+      margin-bottom: 5px;
+    }
+    .card-body {
+      font-size: clamp(10.5px, 1.02vw, 14.8px);
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .fig-wrap {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.2% 1.6%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      height: 100%;
+    }
+    .fig-img {
+      width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .fig-cap {
+      margin-top: 4px;
+      font-size: clamp(9.5px, 0.85vw, 12px);
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.25;
+      flex-shrink: 0;
+    }
+    .math-box {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--navy);
+      border-radius: 5px;
+      padding: 1.1% 2.2%;
+      margin: 0.7% 0;
+      position: relative;
+      overflow-x: auto;
+    }
+    .math-box .katex {
+      font-size: clamp(11px, 1.08vw, 16px);
+    }
+    .copy-tex-btn {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 9.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--navy);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .math-box:hover .copy-tex-btn { opacity: 1; }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .pill {
+      background: #eef2f7;
+      color: var(--navy);
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: clamp(9.5px, 0.88vw, 12.5px);
+      font-weight: 600;
+    }
+    table.tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(10px, 0.96vw, 14px);
+    }
+    table.tbl th, table.tbl td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.tbl th {
+      background: var(--soft);
+      color: var(--navy);
+      font-weight: 700;
+      border-top: 2px solid var(--navy);
+      border-bottom: 1.5px solid var(--navy);
+    }
+    .toolbar {
+      height: 54px;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--soft);
+      border-color: var(--navy);
+      color: var(--navy);
+    }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+    .btn-navy {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .btn-navy:hover:not(:disabled) { background: #142a49; color: #ffffff; }
+    .slide-counter {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      min-width: 60px;
+      text-align: center;
+    }
+    .grid-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      z-index: 40;
+    }
+    .grid-modal.open { display: flex; }
+    .grid-panel {
+      background: #ffffff;
+      border-radius: 10px;
+      width: min(1040px, 95vw);
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .grid-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .grid-head h3 { margin: 0; color: var(--navy); font-size: 16px; }
+    .grid-items {
+      padding: 16px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .grid-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      background: #ffffff;
+    }
+    .grid-card:hover { border-color: var(--navy); background: var(--soft); }
+    .grid-card.active { border: 2px solid var(--navy); background: #eef2f7; }
+    .grid-card-num { font-size: 11px; font-weight: 700; color: var(--navy); }
+    .grid-card-title { font-size: 12.5px; font-weight: 600; margin-top: 3px; line-height: 1.3; }
+    .toast {
+      position: fixed;
+      bottom: 68px;
+      right: 22px;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    body.fs .toolbar { display: none; }
+    body.fs .stage { padding: 0; background: #111827; }
+    body.fs .slide-frame { width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage">
+      <div class="slide-frame" id="slideFrame"></div>
+    </div>
+    <div class="toolbar">
+      <div class="tb-group">
+        <button class="btn" id="prevBtn">← Sebelumnya</button>
+        <span class="slide-counter" id="counter">1 / 16</span>
+        <button class="btn" id="nextBtn">Berikutnya →</button>
+      </div>
+      <div class="tb-group">
+        <span style="color:var(--muted);font-size:12px;">Arahkan kursor ke kotak rumus untuk salin LaTeX</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn" id="copySlideBtn">Salin Teks Slide</button>
+        <button class="btn" id="gridBtn">Semua Slide (G)</button>
+        <button class="btn btn-navy" id="fsBtn">Fullscreen (F)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-panel">
+      <div class="grid-head">
+        <h3>Daftar 16 Slide Presentasi</h3>
+        <button class="btn" id="closeGridBtn">Tutup (Esc)</button>
+      </div>
+      <div class="grid-items" id="gridItems"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Tersalin ke clipboard</div>
+
+  <script>
+    function mathBox(tex) {
+      const escaped = tex.replace(/"/g, "&quot;");
+      return `<div class="math-box" data-tex="${escaped}"><button class="copy-tex-btn" type="button">Salin LaTeX</button><div class="katex-slot"></div></div>`;
+    }
+
+    const SLIDES = [
+      {
+        title: "Sampul",
+        plainText: "Segmentasi Gambar Menggunakan Deep Neural Network dengan Bobot Berdistribusi Normal | Seminar Tugas Akhir I · Program Studi Sarjana Matematika · FMIPA · ITB | Gulit Radian Wiyarno · NIM 10123033 | Pembimbing Pertama: Prof. Sapto Wahyu Indratno, S.Si., M.Sc., Ph.D. | Pembimbing Kedua: Maharani Ahsani Ummi, S.Si., M.Si., M.Sc., Ph.D.",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner">
+            <div class="cover-grid">
+              <div>
+                <h1 class="cover-title">Segmentasi Gambar Menggunakan <em>Deep Neural Network</em> dengan Bobot Berdistribusi Normal</h1>
+                <div class="divider"></div>
+                <div class="cover-sub">
+                  Seminar Tugas Akhir I<br>
+                  Program Studi Sarjana Matematika · Fakultas Matematika dan Ilmu Pengetahuan Alam · ITB
+                </div>
+                <div class="cover-meta">
+                  <strong>Gulit Radian Wiyarno</strong> · NIM 10123033<br>
+                  Pembimbing Pertama: Prof. Sapto Wahyu Indratno, S.Si., M.Sc., Ph.D.<br>
+                  Pembimbing Kedua: Maharani Ahsani Ummi, S.Si., M.Si., M.Sc., Ph.D.
+                </div>
+              </div>
+              <div class="cover-logo-box">
+                <img class="cover-logo" src="presentasi_assets/logo-itb-hitam.jpg" alt="Logo ITB" />
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Agenda Presentasi",
+        plainText: "Agenda Presentasi: 01 Bab I Pendahuluan, 02 Bab II Landasan Teori, 03 Bab III Konstruksi Model dan Evaluasi, 04 Rencana Menuju Seminar TA II.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Ikhtisar Seminar Tugas Akhir I</div>
+            <h2 class="slide-title">Agenda Presentasi</h2>
+            <div class="title-rule"></div>
+            <div class="cols-4" style="margin-top:3%;">
+              <div class="card">
+                <div class="card-label">01 · Bab I</div>
+                <div class="card-body"><strong>Pendahuluan</strong><br><br>Latar belakang, rumusan masalah, tujuan, batasan masalah, dan metode penelitian.</div>
+              </div>
+              <div class="card">
+                <div class="card-label">02 · Bab II</div>
+                <div class="card-body"><strong>Landasan Teori</strong><br><br>Distribusi Normal, konvolusi 2D berbasis matriks potongan lokal, DNN, aktivasi, Weighted MSE, dan <em>reparameterization trick</em>.</div>
+              </div>
+              <div class="card">
+                <div class="card-label">03 · Bab III</div>
+                <div class="card-body"><strong>Konstruksi Model</strong><br><br>Arsitektur terpadu Konvolusi 2D–DNN berbobot Normal, perambatan balik matriks, prediksi sampel <em>Z</em>, dan metrik evaluasi.</div>
+              </div>
+              <div class="card">
+                <div class="card-label">04 · Lanjutan</div>
+                <div class="card-body"><strong>Rencana TA II</strong><br><br>Desain variasi eksperimen lapisan konvolusi 2D &amp; DNN serta linimasa menuju Seminar TA II.</div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab I — Latar Belakang & Motivasi",
+        plainText: "Latar Belakang: Keterbatasan DNN deterministik (tidak ada ukuran ketidakpastian) dan pendekatan piksel tunggal (mengabaikan konteks spasial). Solusi usulan: Konvolusi 2D tanpa pooling + DNN berbobot Normal terpadu.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab I · Pendahuluan</div>
+            <h2 class="slide-title">Latar Belakang &amp; Motivasi</h2>
+            <div class="title-rule"></div>
+            <div class="cols-3" style="margin-top:1.5%;">
+              <div class="card">
+                <div class="card-label">Keterbatasan 1 · Bobot Deterministik</div>
+                <div class="card-body">
+                  DNN konvensional memakai bobot skalar tetap sehingga hanya menghasilkan prediksi titik tunggal.<br><br>
+                  Model rentan <em>terlalu percaya diri</em> pada piksel ambigu atau di sekitar batas tepi objek tanpa ukuran keraguan.
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Keterbatasan 2 · Piksel Tunggal</div>
+                <div class="card-body">
+                  Klasifikasi berbasis warna piksel tunggal mengabaikan informasi piksel tetangga.<br><br>
+                  Keliru ketika piksel objek dan latar belakang memiliki warna serupa.
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Pendekatan Usulan (Terpadu)</div>
+                <div class="card-body">
+                  <strong>1. Konvolusi 2D (tanpa <em>pooling</em>):</strong> mengekstrak fitur spasial lokal dengan resolusi piksel terjaga.<br><br>
+                  <strong>2. DNN Berbobot Normal:</strong> memodelkan ketidakpastian parameter via <em>reparameterization trick</em>, Weighted MSE, dan pita ketidakpastian persentil.
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab I — Rumusan, Tujuan, & Batasan",
+        plainText: "Rumusan & Tujuan: Formulasi matematis terpadu, prosedur prediksi & ketidakpastian, serta evaluasi variasi arsitektur. Batasan: Segmentasi biner, konvolusi 2D tanpa pooling (stride 1), bobot Normal diagonal pada DNN, komponen tetap (ReLU, Sigmoid, Weighted MSE, Gradient Descent).",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab I · Pendahuluan</div>
+            <h2 class="slide-title">Rumusan Masalah, Tujuan, &amp; Batasan</h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:1%;">
+              <div class="card">
+                <div class="card-label">Rumusan Masalah &amp; Tujuan</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div>Merumuskan model matematis Konvolusi 2D–DNN berbobot Normal beserta perambatan maju dan perambatan balik secara terpadu.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div>Merumuskan prosedur prediksi berbasis sampel acak <em>Z</em><sup>(ℓ)</sup>, pita ketidakpastian persentil, simpangan baku sampel, dan aturan keputusan kelas biner.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div>Mengevaluasi kinerja segmentasi dan karakteristik ketidakpastian pada berbagai variasi arsitektur konvolusi 2D maupun DNN.</div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Batasan Masalah &amp; Komponen Tetap</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Segmentasi biner:</strong> latar belakang (0) vs objek (1).</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Konvolusi 2D deterministik:</strong> langkah pergeseran <em>s</em> = 1, <em>zero-padding</em> penjaga resolusi, tanpa <em>pooling</em>.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>DNN berbobot Normal:</strong> saling bebas stokastik dengan kovariansi diagonal.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Komponen tetap:</strong> aktivasi <em>ReLU</em> (lapisan tersembunyi), <em>Sigmoid</em> (lapisan keluaran), <em>Weighted MSE</em>, <em>Gradient Descent</em>.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Variasi eksperimen:</strong> banyaknya lapisan &amp; kernel konvolusi 2D serta banyaknya lapisan &amp; neuron DNN.</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab II — Distribusi Normal & Reparameterization Trick",
+        plainText: "Distribusi Normal dan Reparameterization Trick: W^(l) = M^(l) + Sigma^(l) odot Z^(l) agar gradien terhadap M^(l) dan Sigma^(l) dapat dihitung.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab II · Landasan Teori</div>
+            <h2 class="slide-title">Distribusi Normal &amp; <em>Reparameterization Trick</em></h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Transformasi Linier Normal:</strong> jika <em>Z</em> ~ <em>N</em>(0, 1), maka <em>X</em> = <em>&mu;</em> + <em>&sigma;Z</em> ~ <em>N</em>(<em>&mu;</em>, <em>&sigma;</em><sup>2</sup>).</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Permasalahan:</strong> pengambilan sampel langsung dari distribusi Normal tidak terdiferensialkan terhadap parameter <em>M</em><sup>(ℓ)</sup> dan <em>&Sigma;</em><sup>(ℓ)</sup>.</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Solusi (Reparameterisasi Matriks):</strong> memisahkan parameter deterministik dari sumber keacakan Normal Baku:</div></div>
+                </div>
+                ${mathBox("W^{(\\ell)} = M^{(\\ell)} + \\Sigma^{(\\ell)} \\odot Z^{(\\ell)}, \\quad Z^{(\\ell)}_{k,j} \\stackrel{\\text{i.i.d.}}{\\sim} \\mathcal{N}(0, 1)")}
+                <div class="points" style="margin-top:4px;">
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Keuntungan:</strong> aliran gradien terhadap <em>M</em><sup>(ℓ)</sup> dan <em>&Sigma;</em><sup>(ℓ)</sup> tetap kontinu saat perambatan balik.</div></div>
+                </div>
+              </div>
+              <div class="fig-wrap">
+                <img class="fig-img" src="presentasi_assets/fig_reparam_trick.png" alt="Reparameterization Trick" />
+                <div class="fig-cap">Gambar 2.4: Perbandingan sampel langsung dan <em>reparameterization trick</em>.</div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab II — Konvolusi 2D Berbasis Potongan Lokal",
+        plainText: "Konvolusi 2D Multi-Kanal: Tensor ber-padding menjadi matriks potongan lokal P, dikalikan matriks filter F ditambah bias b_c menghasilkan U = P F + 1 b_c, lalu ReLU.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab II · Landasan Teori</div>
+            <h2 class="slide-title">Konvolusi 2D Berbasis Matriks Potongan Lokal</h2>
+            <div class="title-rule"></div>
+            <div class="split-50-50">
+              <div>
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div>Tensor masukan ber-<em>zero-padding</em> pada kisi dua dimensi dipecah per jendela <em>k</em> &times; <em>k</em> &times; <em>C</em><sub>in</sub> menjadi matriks potongan lokal <em>P</em>.</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div>Filter diratakan menjadi matriks bobot filter <em>F</em> sehingga konvolusi menjadi perkalian matriks:</div></div>
+                </div>
+                ${mathBox("\\underbrace{P}_{N_{\\text{out}} \\times (k^2 C_{\\text{in}})} \\, \\underbrace{F}_{(k^2 C_{\\text{in}}) \\times C_{\\text{out}}} + \\underbrace{\\mathbf{1}_{N_{\\text{out}}} \\mathbf{b}_c}_{N_{\\text{out}} \\times C_{\\text{out}}} = \\underbrace{U}_{N_{\\text{out}} \\times C_{\\text{out}}}")}
+                <div class="points" style="margin-top:4px;">
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Penjaga resolusi (<em>H</em><sub>out</sub> = <em>H</em>, <em>W</em><sub>out</sub> = <em>W</em>):</strong> langkah pergeseran <em>s</em> = 1 dengan total <em>padding</em> sebesar <em>k</em> &minus; 1 per sumbu (simetris bila <em>k</em> ganjil, asimetris bila <em>k</em> genap).</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div>Aktivasi <em>V</em> = <em>f</em><sub>ReLU</sub>(<em>U</em>), lalu ditata ulang ke tensor peta fitur bila diteruskan ke lapisan berikutnya.</div></div>
+                </div>
+              </div>
+              <div class="fig-wrap">
+                <img class="fig-img" src="presentasi_assets/fig_conv2d_padding.png" alt="Konvolusi 2D" />
+                <div class="fig-cap">Gambar 2.1: Tumpukan <em>L</em><sub>conv</sub> lapisan konvolusi 2D penjaga resolusi.</div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab II — Arsitektur DNN & Fungsi Aktivasi",
+        plainText: "DNN terdiri atas L_DNN lapisan: ReLU pada lapisan tersembunyi dan Sigmoid pada lapisan keluaran.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab II · Landasan Teori</div>
+            <h2 class="slide-title">Arsitektur DNN &amp; Fungsi Aktivasi</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div>DNN memiliki <em>L</em><sub>DNN</sub> lapisan (<em>&ell;</em> = 1, &hellip;, <em>L</em><sub>DNN</sub>): <em>L</em><sub>DNN</sub> &minus; 1 lapisan tersembunyi dan 1 lapisan keluaran.</div></div>
+                </div>
+                ${mathBox("H^{(\\ell)} = X^{(\\ell-1)} W^{(\\ell)} + \\mathbf{1}_N \\mathbf{b}^{(\\ell)}, \\qquad X^{(\\ell)} = f^{(\\ell)}\\!\\left(H^{(\\ell)}\\right)")}
+                <table class="tbl" style="margin-top:6px;">
+                  <thead>
+                    <tr><th>Aktivasi</th><th>Rumus <em>f</em>(<em>h</em>)</th><th>Turunan <em>f'</em>(<em>h</em>)</th><th>Domain Hasil</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><strong>Sigmoid</strong> (keluaran)</td><td>1 / (1 + <em>e</em><sup>&minus;<em>h</em></sup>)</td><td><em>f</em>(<em>h</em>)(1 &minus; <em>f</em>(<em>h</em>))</td><td>(0, 1)</td></tr>
+                    <tr><td><strong>ReLU</strong> (tersembunyi)</td><td>max(0, <em>h</em>)</td><td>1 jika <em>h</em> &gt; 0, 0 jika <em>h</em> &le; 0</td><td>[0, &infin;)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="cols-2" style="gap:8px;">
+                <div class="fig-wrap">
+                  <img class="fig-img" src="presentasi_assets/fig_arsitektur_dnn.png" alt="Arsitektur DNN" />
+                  <div class="fig-cap">Gambar 2.2: Arsitektur DNN <em>L</em><sub>DNN</sub> lapisan.</div>
+                </div>
+                <div class="fig-wrap">
+                  <img class="fig-img" src="presentasi_assets/fig_aktivasi_relu_sigmoid.png" alt="Sigmoid dan ReLU" />
+                  <div class="fig-cap">Gambar 2.3: Kurva Sigmoid &amp; ReLU.</div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab II — Fungsi Objektif & Gradient Descent",
+        plainText: "Weighted MSE dan Gradient Descent: L = 1/(2N) sum w_i (y_ij - y_hat_ij)^2 dan theta_{t+1} = theta_t - eta dL/dtheta_t.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab II · Landasan Teori</div>
+            <h2 class="slide-title">Fungsi Objektif <em>Weighted MSE</em> &amp; <em>Gradient Descent</em></h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:1.5%;">
+              <div class="card">
+                <div class="card-label">Fungsi Objektif Weighted MSE</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div>Mengatasi ketimpangan proporsi kelas antar piksel dengan bobot tak-negatif <em>w<sub>i</sub></em> &gt; 0.</div></div>
+                  </div>
+                  ${mathBox("\\mathcal{L} = \\frac{1}{2N} \\sum_{i=1}^N \\sum_{j=1}^{n_{L_{\\text{DNN}}}} w_i \\left( y_{i, j} - \\hat{y}_{i, j} \\right)^2")}
+                  <div class="points" style="margin-top:4px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Faktor 1/2 menyederhanakan koefisien turunan; tereduksi menjadi MSE standar bila <em>w<sub>i</sub></em> = 1.</div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Optimasi Gradient Descent</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div>Meminimumkan fungsi objektif &#8466; dengan laju pembelajaran <em>&eta;</em> &gt; 0 pada setiap iterasi ke-<em>t</em>:</div></div>
+                  </div>
+                  ${mathBox("\\theta_{t+1} = \\theta_t - \\eta \\frac{\\partial \\mathcal{L}}{\\partial \\theta_t}")}
+                  <div class="points" style="margin-top:4px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Gradien dihitung mundur dari lapisan keluaran menuju lapisan masukan melalui aturan rantai (perambatan balik).</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab III — Representasi Gambar, Target, & Bobot Kelas",
+        plainText: "Representasi Gambar I = I_raw/255, target biner y_{u,v} dengan ambang tau, total piksel latih N = sum H_m W_m, dan bobot invers-frekuensi w_0 = N/(2N_0), w_1 = N/(2N_1).",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab III · Konstruksi Model</div>
+            <h2 class="slide-title">Representasi Gambar, Target Biner, &amp; Bobot Kelas</h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:1%;">
+              <div class="card">
+                <div class="card-label">Normalisasi Gambar &amp; Target Biner</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div>Tensor gambar RGB <em>H</em> &times; <em>W</em> &times; 3 (<em>N</em><sub>img</sub> = <em>HW</em>) dinormalisasi ke [0, 1]<sup><em>H</em>&times;<em>W</em>&times;3</sup> sambil mempertahankan kisi 2D untuk konvolusi.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div>Peta acuan <em>G</em> dikonversi menjadi target biner <em>y<sub>u,v</sub></em> &isin; {0, 1} memakai ambang <em>&tau;</em>: 1 jika <em>G<sub>u,v</sub></em> &gt; <em>&tau;</em> (objek), 0 jika <em>G<sub>u,v</sub></em> &le; <em>&tau;</em> (latar belakang).</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div>Untuk <em>M</em> gambar latih, vektor target ditumpuk vertikal menjadi <em>Y</em> &isin; {0, 1}<sup><em>N</em>&times;1</sup> dengan <em>N</em> = &Sigma;<sub><em>m</em>=1..<em>M</em></sub> <em>H<sub>m</sub>W<sub>m</sub></em>.</div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Pembobotan Kelas Invers-Frekuensi</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div>Struktur kisi 2D harus utuh (tidak boleh membuang piksel secara acak), sehingga ketimpangan kelas ditangani pada fungsi objektif.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div>Dengan banyaknya piksel latar belakang <em>N</em><sub>0</sub> dan objek <em>N</em><sub>1</sub> (<em>N</em><sub>0</sub> + <em>N</em><sub>1</sub> = <em>N</em>):</div></div>
+                  </div>
+                  ${mathBox("w_0 = \\frac{N}{2 N_0}, \\quad w_1 = \\frac{N}{2 N_1}, \\qquad w_p = \\begin{cases} w_1, & y_p = 1, \\\\ w_0, & y_p = 0. \\end{cases}")}
+                  <div class="points" style="margin-top:4px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Menyeimbangkan kontribusi galat kedua kelas pada &#8466;.</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab III — Arsitektur Terpadu Konvolusi 2D–DNN",
+        plainText: "Arsitektur Terpadu: Tahap 1 L_conv lapisan konvolusi 2D menghasilkan X_conv = V^(L_conv), ditumpuk menjadi X^(0). Tahap 2 DNN berbobot Normal L_DNN lapisan menghasilkan Y_hat.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab III · Konstruksi Model</div>
+            <h2 class="slide-title">Arsitektur Terpadu Konvolusi 2D–DNN Berbobot Normal</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Tahap 1 (Konvolusi 2D, <em>r</em> = 1, &hellip;, <em>L</em><sub>conv</sub>):</strong> deterministik, <em>s</em> = 1, tanpa <em>pooling</em>:</div></div>
+                </div>
+                ${mathBox("U^{(r)} = P^{(r)} F^{(r)} + \\mathbf{1}_{N_{\\text{img}}} \\mathbf{b}_c^{(r)}, \\qquad V^{(r)} = f_{\\mathrm{ReLU}}\\!\\left(U^{(r)}\\right)")}
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div>Keluaran akhir <em>X</em><sub>conv</sub> = <em>V</em><sup>(<em>L</em><sub>conv</sub>)</sup> dari <em>M</em> gambar digabung menjadi <em>X</em><sup>(0)</sup> &isin; &Ropf;<sub>&ge;0</sub><sup><em>N</em>&times;<em>n</em><sub>0</sub></sup> (<em>n</em><sub>0</sub> = <em>C</em><sub><em>L</em><sub>conv</sub></sub>).</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Tahap 2 (DNN Berbobot Normal, <em>&ell;</em> = 1, &hellip;, <em>L</em><sub>DNN</sub>):</strong></div></div>
+                </div>
+                ${mathBox("\\Theta = \\left\\{F^{(r)}, \\mathbf{b}_c^{(r)}\\right\\}_{r=1}^{L_{\\text{conv}}} \\cup \\left\\{M^{(\\ell)}, \\Sigma^{(\\ell)}, \\mathbf{b}^{(\\ell)}\\right\\}_{\\ell=1}^{L_{\\text{DNN}}}")}
+              </div>
+              <div class="fig-wrap">
+                <img class="fig-img" src="presentasi_assets/fig_arsitektur_model.png" alt="Arsitektur Terpadu" />
+                <div class="fig-cap">Gambar 3.1: Arsitektur terpadu Konvolusi 2D dan DNN berbobot Normal.</div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab III — Pelatihan Terpadu & Gradient Descent",
+        plainText: "Pelatihan Terpadu: Pada setiap iterasi t, dibangkitkan satu realisasi Z_t^(l) untuk perambatan maju dan dipertahankan selama perambatan balik.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab III · Pelatihan Model</div>
+            <h2 class="slide-title">Pelatihan Terpadu &amp; <em>Gradient Descent</em></h2>
+            <div class="title-rule"></div>
+            <div class="split-60-40">
+              <div>
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div>Seluruh parameter konvolusi 2D dan DNN diperbarui simultan tiap iterasi <em>t</em> = 0, &hellip;, <em>T</em> &minus; 1 dengan laju pembelajaran <em>&eta;</em> &gt; 0:</div></div>
+                </div>
+                ${mathBox("\\begin{aligned} F^{(r)}_{t+1} &= F^{(r)}_t - \\eta \\frac{\\partial \\mathcal{L}}{\\partial F^{(r)}_t}, & \\mathbf{b}^{(r)}_{c,\\,t+1} &= \\mathbf{b}^{(r)}_{c,\\,t} - \\eta \\frac{\\partial \\mathcal{L}}{\\partial \\mathbf{b}^{(r)}_{c,\\,t}}, \\\\ M^{(\\ell)}_{t+1} &= M^{(\\ell)}_t - \\eta \\frac{\\partial \\mathcal{L}}{\\partial M^{(\\ell)}_t}, & \\Sigma^{(\\ell)}_{t+1} &= \\Sigma^{(\\ell)}_t - \\eta \\frac{\\partial \\mathcal{L}}{\\partial \\Sigma^{(\\ell)}_t}, \\qquad \\mathbf{b}^{(\\ell)}_{t+1} = \\mathbf{b}^{(\\ell)}_t - \\eta \\frac{\\partial \\mathcal{L}}{\\partial \\mathbf{b}^{(\\ell)}_t} \\end{aligned}")}
+                <div class="points" style="margin-top:4px;">
+                  <div class="point-row"><div class="point-dot"></div><div><strong>Konsistensi stokastik per iterasi:</strong> satu realisasi <em>Z<sub>t</sub></em><sup>(ℓ)</sup> ~ <em>N</em>(<strong>0</strong>, <em>I</em>) dibangkitkan saat perambatan maju dan dipertahankan sama selama perambatan balik pada iterasi <em>t</em> tersebut.</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div>Tanda negatif <em>&sigma;</em><sub><em>k,j</em></sub><sup>(ℓ)</sup> tetap sah karena simetri &minus;<em>Z</em> &#8797; <em>Z</em> menjaga variansi (<em>&sigma;</em><sub><em>k,j</em></sub><sup>(ℓ)</sup>)<sup>2</sup> &ge; 0.</div></div>
+                </div>
+              </div>
+              <div class="fig-wrap">
+                <img class="fig-img" src="presentasi_assets/fig_flowchart_pelatihan.png" alt="Diagram Alir Pelatihan" />
+                <div class="fig-cap">Gambar 3.2: Diagram alir pelatihan terpadu.</div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab III — Perambatan Balik Terpadu (Bentuk Matriks)",
+        plainText: "Perambatan Balik Terpadu: Aturan rantai langsung dalam bentuk matriks untuk DNN (lapisan keluaran dan lapisan tersembunyi) serta konvolusi 2D.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab III · Pelatihan Model</div>
+            <h2 class="slide-title">Perambatan Balik Terpadu (Aturan Rantai Matriks)</h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:0.5%;">
+              <div class="card">
+                <div class="card-label">1 · Bagian DNN (Lapisan Keluaran &amp; Tersembunyi)</div>
+                <div class="card-body">
+                  ${mathBox("\\frac{\\partial \\mathcal{L}}{\\partial H^{(L_{\\text{DNN}})}} = \\frac{1}{N}\\,\\mathbf{w} \\odot (\\hat{Y} - Y) \\odot \\hat{Y} \\odot (\\mathbf{1}_N - \\hat{Y})")}
+                  ${mathBox("\\begin{aligned} \\frac{\\partial \\mathcal{L}}{\\partial H^{(\\ell)}} &= \\frac{\\partial \\mathcal{L}}{\\partial X^{(\\ell)}} \\odot f'_{\\mathrm{ReLU}}\\!\\left(H^{(\\ell)}\\right), \\\\ \\frac{\\partial \\mathcal{L}}{\\partial W^{(\\ell)}} &= \\left(X^{(\\ell-1)}\\right)^T \\frac{\\partial \\mathcal{L}}{\\partial H^{(\\ell)}}, \\quad \\frac{\\partial \\mathcal{L}}{\\partial M^{(\\ell)}} = \\frac{\\partial \\mathcal{L}}{\\partial W^{(\\ell)}}, \\\\ \\frac{\\partial \\mathcal{L}}{\\partial \\Sigma^{(\\ell)}} &= \\frac{\\partial \\mathcal{L}}{\\partial W^{(\\ell)}} \\odot Z^{(\\ell)}, \\quad \\frac{\\partial \\mathcal{L}}{\\partial \\mathbf{b}^{(\\ell)}} = \\mathbf{1}_N^T \\frac{\\partial \\mathcal{L}}{\\partial H^{(\\ell)}}, \\\\ \\frac{\\partial \\mathcal{L}}{\\partial X^{(\\ell-1)}} &= \\frac{\\partial \\mathcal{L}}{\\partial H^{(\\ell)}} \\left(W^{(\\ell)}\\right)^T \\end{aligned}")}
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">2 · Bagian Konvolusi 2D (<em>r</em> = <em>L</em><sub>conv</sub>, &hellip;, 1)</div>
+                <div class="card-body">
+                  <div class="points" style="margin-bottom:4px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Gradien &part;&#8466;/&part;<em>X</em><sup>(0)</sup> dipisah kembali per gambar menjadi &part;&#8466;/&part;<em>V</em><sup>(<em>L</em><sub>conv</sub>)</sup>.</div></div>
+                  </div>
+                  ${mathBox("\\begin{aligned} \\frac{\\partial \\mathcal{L}}{\\partial U^{(r)}} &= \\frac{\\partial \\mathcal{L}}{\\partial V^{(r)}} \\odot f'_{\\mathrm{ReLU}}\\!\\left(U^{(r)}\\right), \\\\ \\frac{\\partial \\mathcal{L}}{\\partial F^{(r)}} &= \\left(P^{(r)}\\right)^T \\frac{\\partial \\mathcal{L}}{\\partial U^{(r)}}, \\qquad \\frac{\\partial \\mathcal{L}}{\\partial \\mathbf{b}_c^{(r)}} = \\mathbf{1}_{N_{\\text{img}}}^T \\frac{\\partial \\mathcal{L}}{\\partial U^{(r)}}, \\\\ \\frac{\\partial \\mathcal{L}}{\\partial P^{(r)}} &= \\frac{\\partial \\mathcal{L}}{\\partial U^{(r)}} \\left(F^{(r)}\\right)^T \\end{aligned}")}
+                  <div class="points" style="margin-top:4px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Gradien parameter dijumlahkan untuk seluruh <em>M</em> gambar; &part;&#8466;/&part;<em>P</em><sup>(<em>r</em>)</sup> diakumulasi ke posisi piksel asal dan tepi <em>zero-padding</em> dibuang.</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab III — Prediksi Sampel Z^(l, s) & Pita Ketidakpastian",
+        plainText: "Prediksi Uji: Konvolusi 2D dievaluasi 1 kali, DNN dijalankan S kali dengan sampel Z^(l,s) tanpa perambatan balik. Hitung rata-rata, simpangan baku, pita persentil, dan keputusan c_hat_p.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab III · Prediksi &amp; Ketidakpastian</div>
+            <h2 class="slide-title">Prediksi Berbasis Sampel <em>Z</em><sup>(&ell;, <em>s</em>)</sup> &amp; Pita Ketidakpastian</h2>
+            <div class="title-rule"></div>
+            <div class="split-60-40">
+              <div>
+                <div class="points">
+                  <div class="point-row"><div class="point-dot"></div><div>Parameter optimal <em>&Theta;</em>* dibekukan. Konvolusi 2D deterministik cukup dievaluasi <strong>satu kali</strong> menghasilkan <em>X</em><sub>conv,*</sub>.</div></div>
+                  <div class="point-row"><div class="point-dot"></div><div>Bagian DNN dijalankan <em>S</em> kali (<em>s</em> = 1, &hellip;, <em>S</em>) dengan <em>Z</em><sup>(&ell;, <em>s</em>)</sup> ~ <em>N</em>(<strong>0</strong>, <em>I</em>) tanpa perambatan balik &rarr; <em>S</em> realisasi prediksi.</div></div>
+                </div>
+                ${mathBox("\\bar{\\hat{y}}_p = \\frac{1}{S}\\sum_{s=1}^S \\hat{y}_p^{(s)}, \\qquad s_{\\hat{y}, p} = \\sqrt{\\frac{1}{S-1}\\sum_{s=1}^S \\left(\\hat{y}_p^{(s)} - \\bar{\\hat{y}}_p\\right)^2}")}
+                ${mathBox("\\hat{c}_p = \\begin{cases} 1, & \\bar{\\hat{y}}_p \\ge \\gamma, \\\\ 0, & \\bar{\\hat{y}}_p < \\gamma, \\end{cases} \\qquad \\text{Pita } (1-\\alpha): \\left[P_{100\\alpha/2,\\, p},\\; P_{100(1-\\alpha/2),\\, p}\\right]")}
+                <div class="points" style="margin-top:4px;">
+                  <div class="point-row"><div class="point-dot"></div><div>Menghasilkan peta segmentasi biner <em>C&#770;</em> &isin; {0, 1}<sup><em>H</em>&times;<em>W</em></sup> dan peta ketidakpastian lokal <em>U<sub>u,v</sub></em> = <em>s<sub>y&#770;, p</sub></em>.</div></div>
+                </div>
+              </div>
+              <div class="fig-wrap">
+                <img class="fig-img" src="presentasi_assets/fig_flowchart_prediksi.png" alt="Diagram Alir Prediksi" />
+                <div class="fig-cap">Gambar 3.3: Diagram alir prediksi &amp; evaluasi.</div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bab III — Metrik Evaluasi Segmentasi & Ketidakpastian",
+        plainText: "Metrik Evaluasi: Matriks kebingungan (TP, TN, FP, FN), TC-BG, TC-FG, Accuracy, Dice-FG, Precision-FG, Recall-FG, rata-rata lebar pita ketidakpastian, dan rata-rata simpangan baku.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Bab III · Evaluasi Model</div>
+            <h2 class="slide-title">Metrik Evaluasi Segmentasi &amp; Ketidakpastian</h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:1%;">
+              <div class="card">
+                <div class="card-label">Metrik Segmentasi (Matriks Kebingungan)</div>
+                <div class="card-body">
+                  <div class="points" style="margin-bottom:6px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Dari 4 komponen (TP, TN, FP, FN) pada gambar uji:</div></div>
+                  </div>
+                  ${mathBox("\\mathrm{TC\\text{-}BG} = \\frac{\\mathrm{TN}}{\\mathrm{TN} + \\mathrm{FP} + \\mathrm{FN}}, \\qquad \\mathrm{TC\\text{-}FG} = \\frac{\\mathrm{TP}}{\\mathrm{TP} + \\mathrm{FP} + \\mathrm{FN}}")}
+                  ${mathBox("\\begin{aligned} \\mathrm{Accuracy} &= \\frac{\\mathrm{TP}+\\mathrm{TN}}{\\mathrm{TP}+\\mathrm{TN}+\\mathrm{FP}+\\mathrm{FN}}, & \\mathrm{Dice\\text{-}FG} &= \\frac{2\\,\\mathrm{TP}}{2\\,\\mathrm{TP}+\\mathrm{FP}+\\mathrm{FN}}, \\\\ \\mathrm{Precision\\text{-}FG} &= \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}}, & \\mathrm{Recall\\text{-}FG} &= \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FN}} \\end{aligned}")}
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Metrik Ketidakpastian Prediksi</div>
+                <div class="card-body">
+                  <div class="points" style="margin-bottom:6px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Mengkuantifikasi keraguan rata-rata model dan area piksel ambigu (sekitar tepi objek):</div></div>
+                  </div>
+                  ${mathBox("\\bar{\\Delta}_{1-\\alpha} = \\frac{1}{N_{\\text{img}}} \\sum_{p=1}^{N_{\\text{img}}} \\left( P_{100(1-\\alpha/2),\\, p} - P_{100\\alpha/2,\\, p} \\right)")}
+                  ${mathBox("\\bar{s}_{\\hat{y}} = \\frac{1}{N_{\\text{img}}} \\sum_{p=1}^{N_{\\text{img}}} s_{\\hat{y}, p}")}
+                  <div class="points" style="margin-top:6px;">
+                    <div class="point-row"><div class="point-dot"></div><div>Kombinasi <em>TC-FG</em>, <em>Dice-FG</em>, <em>Precision-FG</em>, dan <em>Recall-FG</em> memisahkan kesalahan <em>over-segmentation</em> vs <em>under-segmentation</em>.</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Rencana Eksperimen & Linimasa Menuju TA II",
+        plainText: "Rencana Selanjutnya Menuju Seminar Tugas Akhir II: Implementasi program, variasi banyaknya lapisan dan kernel konvolusi 2D serta arsitektur DNN, evaluasi kuantitatif & peta ketidakpastian, serta penulisan Bab IV dan Bab V.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Rencana Selanjutnya</div>
+            <h2 class="slide-title">Rencana Eksperimen &amp; Linimasa Menuju Seminar TA II</h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:1%;">
+              <div class="card">
+                <div class="card-label">Desain Variasi Eksperimen</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Komponen tetap:</strong> Konvolusi 2D tanpa <em>pooling</em> (<em>s</em> = 1), aktivasi <em>ReLU</em> (tersembunyi) &amp; <em>Sigmoid</em> (keluaran), fungsi objektif <em>Weighted MSE</em>, <em>Gradient Descent</em>, dan sampel <em>Z</em><sup>(&ell;, <em>s</em>)</sup>.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Variasi Konvolusi 2D:</strong> banyaknya lapisan <em>L</em><sub>conv</sub>, ukuran kernel <em>k<sub>r</sub></em> &times; <em>k<sub>r</sub></em>, dan banyaknya filter <em>C<sub>r</sub></em>.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Variasi DNN:</strong> banyaknya lapisan <em>L</em><sub>DNN</sub> dan banyaknya neuron <em>n</em><sub>&ell;</sub> per lapisan tersembunyi.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Analisis:</strong> stabilitas jumlah sampel <em>S</em>, perbandingan metrik segmentasi, serta peta ketidakpastian di batas objek.</div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-label">Tahapan Menuju Seminar TA II</div>
+                <div class="card-body">
+                  <div class="points">
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Tahap 1 — Implementasi:</strong> membangun modul Konvolusi 2D–DNN berbobot Normal sesuai formulasi Bab III.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Tahap 2 — Pelatihan &amp; Tuning:</strong> menjalankan skenario variasi arsitektur dan memantau konvergensi fungsi objektif &#8466;.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Tahap 3 — Pengujian &amp; Evaluasi:</strong> menghitung metrik segmentasi (TC, Dice, Precision, Recall) dan metrik ketidakpastian.</div></div>
+                    <div class="point-row"><div class="point-dot"></div><div><strong>Tahap 4 — Penulisan Bab IV &amp; V:</strong> menyusun analisis hasil eksperimen, kesimpulan, dan persiapan Seminar TA II.</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Terima Kasih",
+        plainText: "Terima Kasih — Pertanyaan dan Diskusi — Gulit Radian Wiyarno (10123033)",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner">
+            <div style="max-width:78%;">
+              <div class="section-tag">Penutup</div>
+              <h1 class="cover-title" style="font-size:clamp(32px,4.5vw,64px);margin-bottom:2%;">Terima Kasih</h1>
+              <div class="divider"></div>
+              <div class="cover-sub">Mohon masukan dan saran untuk penyempurnaan penelitian menuju Seminar Tugas Akhir II.</div>
+              <div class="cover-meta">Gulit Radian Wiyarno · NIM 10123033<br>Program Studi Sarjana Matematika · FMIPA · ITB</div>
+            </div>
+          </div>`
+      }
+    ];
+
+    let current = 0;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 1500);
+    }
+
+    async function copyStr(s) {
+      try {
+        await navigator.clipboard.writeText(s);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = s;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      showToast("Tersalin ke clipboard");
+    }
+
+    function renderSlide() {
+      const s = SLIDES[current];
+      const frame = document.getElementById("slideFrame");
+      frame.innerHTML = s.render() + `<div class="page-num">${current + 1} / ${SLIDES.length}</div>`;
+      document.getElementById("counter").textContent = `${current + 1} / ${SLIDES.length}`;
+      document.getElementById("prevBtn").disabled = current === 0;
+      document.getElementById("nextBtn").disabled = current === SLIDES.length - 1;
+
+      frame.querySelectorAll(".math-box").forEach(box => {
+        const tex = box.dataset.tex;
+        const slot = box.querySelector(".katex-slot");
+        if (window.katex) {
+          window.katex.render(tex, slot, { displayMode: true, throwOnError: false });
+        } else {
+          slot.textContent = tex;
+        }
+        box.querySelector(".copy-tex-btn").addEventListener("click", () => copyStr(tex));
+      });
+    }
+
+    function renderGrid() {
+      const el = document.getElementById("gridItems");
+      el.innerHTML = SLIDES.map((s, idx) => `
+        <div class="grid-card ${idx === current ? "active" : ""}" data-idx="${idx}">
+          <div class="grid-card-num">${idx + 1} / ${SLIDES.length}</div>
+          <div class="grid-card-title">${s.title}</div>
+        </div>
+      `).join("");
+      el.querySelectorAll(".grid-card").forEach(c => {
+        c.addEventListener("click", () => {
+          current = Number(c.dataset.idx);
+          document.getElementById("gridModal").classList.remove("open");
+          renderSlide();
+        });
+      });
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      if (current > 0) { current--; renderSlide(); }
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (current < SLIDES.length - 1) { current++; renderSlide(); }
+    });
+    document.getElementById("copySlideBtn").addEventListener("click", () => {
+      copyStr(SLIDES[current].plainText);
+    });
+    document.getElementById("gridBtn").addEventListener("click", () => {
+      renderGrid();
+      document.getElementById("gridModal").classList.add("open");
+    });
+    document.getElementById("closeGridBtn").addEventListener("click", () => {
+      document.getElementById("gridModal").classList.remove("open");
+    });
+    document.getElementById("fsBtn").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      document.body.classList.toggle("fs", !!document.fullscreenElement);
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        document.getElementById("gridModal").classList.remove("open");
+        return;
+      }
+      if (e.key === "g" || e.key === "G") {
+        renderGrid();
+        document.getElementById("gridModal").classList.toggle("open");
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        document.getElementById("fsBtn").click();
+        return;
+      }
+      if (document.getElementById("gridModal").classList.contains("open")) return;
+      if ((e.key === "ArrowRight" || e.key === " ") && current < SLIDES.length - 1) {
+        e.preventDefault();
+        current++;
+        renderSlide();
+      } else if (e.key === "ArrowLeft" && current > 0) {
+        current--;
+        renderSlide();
+      }
+    });
+
+    window.addEventListener("load", renderSlide);
+  </script>
+</body>
+</html>

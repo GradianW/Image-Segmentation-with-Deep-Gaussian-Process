@@ -18,9 +18,12 @@
 \usepackage{setspace}         % Pengaturan spasi baris
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
 \usepackage{caption}
 \usepackage{tocbibind}        % Memasukkan Daftar Pustaka ke Daftar Isi
 \usepackage{hyperref}
+\providecommand{\noopsort}[1]{}
 
 \hypersetup{
     colorlinks=false,         % Cetakan resmi hitam-putih
@@ -50,8 +53,8 @@
 % Penomoran halaman di bawah tengah
 \pagestyle{plain}
 
-% Kedalaman Daftar Isi: Sampai tingkat Subbab (Bab dan Subbab, mis. II.1)
-\setcounter{tocdepth}{1}
+% Kedalaman Daftar Isi: Sampai tingkat Sub-subbab (Bab, Subbab, dan Sub-subbab, mis. II.3.1)
+\setcounter{tocdepth}{2}
 
 \makeatletter
 \renewcommand*\l@section{\@dottedtocline{1}{1.5em}{3.0em}}
@@ -309,6 +312,84 @@ Puji dan syukur penulis panjatkan ke hadirat Tuhan Yang Maha Esa atas segala rah
 \end{singlespace}
 
 % -------------------------------------------------------------------------
+% 8. DAFTAR NOTASI
+% -------------------------------------------------------------------------
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{DAFTAR NOTASI}
+\begin{center}
+    {\fontsize{14}{17}\bfseries DAFTAR NOTASI\par}
+\end{center}
+\vspace{0.3cm}
+
+\noindent
+Konvensi penulisan: huruf kapital menyatakan matriks atau tensor, huruf kecil bercetak tebal menyatakan vektor, dan huruf kecil tidak tebal menyatakan skalar, kecuali peubah acak skalar pada Subbab~\ref{sec:distribusi_normal} dan simbol konstanta dimensi atau banyaknya elemen berikut.
+
+\vspace{0.2cm}
+\begin{singlespace}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\begin{longtable}{@{}p{2.6cm} p{3.0cm} p{7.6cm}@{}}
+    \toprule
+    \textbf{Notasi} & \textbf{Dimensi / Tipe} & \textbf{Keterangan} \\
+    \midrule
+    \endfirsthead
+    \toprule
+    \textbf{Notasi} & \textbf{Dimensi / Tipe} & \textbf{Keterangan} \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endfoot
+    \multicolumn{3}{@{}l}{\textbf{Konvensi, Dimensi, dan Gambar}} \\[0.2em]
+    $H, W$ & $\mathbb{N}^+$ & Tinggi dan lebar gambar dalam piksel \\
+    $N_{\text{img}}$ & $\mathbb{N}^+$ & Banyaknya piksel pada satu gambar ($N_{\text{img}} = HW$) \\
+    $M$ & $\mathbb{N}^+$ & Banyaknya gambar pelatihan \\
+    $N$ & $\mathbb{N}^+$ & Total piksel latih dari $M$ gambar ($N = \sum_{m=1}^M H_m W_m$) \\
+    $I_{\text{raw}}, I$ & $[0,1]^{H\times W\times 3}$ & Tensor gambar RGB mentah dan ternormalisasi \\
+    $G, Y_{\text{2D}}$ & $\{0,1\}^{H\times W}$ & Peta acuan (\textit{ground truth}) dan target biner 2D \\
+    $Y, \hat{Y}$ & $\{0,1\}^{N\times 1}$, $(0,1)^{N\times 1}$ & Vektor target biner dan prediksi keluaran model \\
+    $N_0, N_1$ & $\mathbb{N}^+$ & Banyaknya piksel kelas latar belakang dan kelas objek \\
+    $\mathbf{w}, w_p$ & $\mathbb{R}_{>0}^{N\times 1}$ & Vektor bobot kelas invers-frekuensi dan bobot piksel ke-$p$ \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textbf{Lapisan Konvolusi 2D ($r = 1, \dots, L_{\text{conv}}$)}} \\[0.2em]
+    $L_{\text{conv}}, k_r$ & $\mathbb{N}^+$ & Banyaknya lapisan konvolusi 2D dan ukuran kernel ke-$r$ \\
+    $C_{r-1}, C_r$ & $\mathbb{N}^+$ & Banyaknya kanal masukan dan keluaran pada lapisan ke-$r$ \\
+    $A^{(r)}, \tilde{A}^{(r)}$ & $\mathbb{R}^{H\times W\times C_r}$ & Tensor peta fitur dan tensor ber-\textit{zero-padding} \\
+    $P^{(r)}$ & $\mathbb{R}^{N_{\text{img}}\times (k_r^2 C_{r-1})}$ & Matriks potongan lokal pada lapisan konvolusi ke-$r$ \\
+    $F^{(r)}, \mathbf{b}_c^{(r)}$ & $\mathbb{R}^{(k_r^2 C_{r-1})\times C_r}$, $\mathbb{R}^{1\times C_r}$ & Matriks bobot filter dan vektor bias konvolusi ke-$r$ \\
+    $U^{(r)}, V^{(r)}$ & $\mathbb{R}^{N_{\text{img}}\times C_r}$ & Matriks pra-aktivasi dan pasca-aktivasi \textit{ReLU} \\
+    $X_{\text{conv}}$ & $\mathbb{R}_{\ge 0}^{N_{\text{img}}\times C_{L_{\text{conv}}}}$ & Matriks fitur spasial keluaran konvolusi 2D terakhir \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textbf{DNN Berbobot Normal ($\ell = 1, \dots, L_{\text{DNN}}$)}} \\[0.2em]
+    $L_{\text{DNN}}, n_\ell$ & $\mathbb{N}^+$ & Banyaknya lapisan DNN dan banyaknya neuron pada lapisan ke-$\ell$ \\
+    $X^{(\ell)}, H^{(\ell)}$ & $\mathbb{R}^{N\times n_\ell}$ & Matriks fitur keluaran dan pra-aktivasi lapisan ke-$\ell$ \\
+    $W^{(\ell)}$ & $\mathbb{R}^{n_{\ell-1}\times n_\ell}$ & Matriks bobot acak berdistribusi Normal pada lapisan ke-$\ell$ \\
+    $M^{(\ell)}, \Sigma^{(\ell)}$ & $\mathbb{R}^{n_{\ell-1}\times n_\ell}$ & Matriks rata-rata dan simpangan baku bobot lapisan ke-$\ell$ \\
+    $Z^{(\ell)}$ & $\mathbb{R}^{n_{\ell-1}\times n_\ell}$ & Matriks peubah acak Normal Baku ($Z^{(\ell)}_{k,j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0,1)$) \\
+    $\mathbf{b}^{(\ell)}$ & $\mathbb{R}^{1\times n_\ell}$ & Vektor baris bias pada lapisan DNN ke-$\ell$ \\
+    $\mathbf{1}_N$ & $\mathbb{R}^{N\times 1}$ & Vektor kolom bernilai satu sepanjang $N$ \\
+    $\odot$ & Operator & Perkalian elemen-demi-elemen \\
+    $f_{\mathrm{ReLU}}, f_{\mathrm{sig}}$ & $\mathbb{R} \to \mathbb{R}$ & Fungsi aktivasi \textit{ReLU} dan \textit{Sigmoid} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textbf{Optimasi, Prediksi, dan Evaluasi Ketidakpastian}} \\[0.2em]
+    $\Theta, \Theta^*$ & Himpunan & Seluruh parameter terlatih model dan parameter optimalnya \\
+    $\mathcal{L}$ & $\mathbb{R}_{\ge 0}$ & Fungsi objektif \textit{Weighted Mean Squared Error} \\
+    $\eta, T$ & $\mathbb{R}_{>0}, \mathbb{N}^+$ & Laju pembelajaran dan total iterasi \\
+    $S$ & $\mathbb{N}^+$ & Banyaknya realisasi sampel acak $Z^{(\ell, s)}$ saat prediksi \\
+    $\hat{Y}_*^{(s)}, \hat{y}_p^{(s)}$ & $(0,1)^{N_{\text{img}}\times 1}$ & Prediksi realisasi ke-$s$ pada gambar uji dan piksel ke-$p$ \\
+    $\bar{\hat{y}}_p, s_{\hat{y}, p}$ & $(0,1), \mathbb{R}_{\ge 0}$ & Rata-rata sampel dan simpangan baku sampel pada piksel ke-$p$ \\
+    $P_{q, p}$ & $(0,1)$ & Persentil empiris ke-$q$ dari $S$ prediksi pada piksel ke-$p$ \\
+    $\gamma, \hat{c}_p, \hat{C}$ & $(0,1)$, $\{0,1\}$, $\{0,1\}^{H\times W}$ & Ambang keputusan, kelas prediksi piksel, dan peta segmentasi \\
+    $U$ & $\mathbb{R}_{\ge 0}^{H\times W}$ & Peta ketidakpastian lokal berbasis simpangan baku sampel \\
+    $\mathrm{TP}, \mathrm{TN}, \mathrm{FP}, \mathrm{FN}$ & $\mathbb{Z}_{\ge 0}$ & Banyaknya piksel matriks kebingungan pada gambar uji \\
+    $\mathrm{TC\text{-}BG}, \mathrm{TC\text{-}FG}$ & $[0,1]$ & \textit{Tanimoto Coefficient} kelas latar belakang dan kelas objek \\
+    $\mathrm{Dice\text{-}FG}$ & $[0,1]$ & Koefisien kesamaan \textit{Dice} untuk kelas objek \\
+    $\Delta_{1-\alpha, p}$ & $[0,1]$ & Lebar pita persentil tingkat kepercayaan $(1-\alpha)\times 100\%$ piksel ke-$p$ \\
+    $\bar{\Delta}_{1-\alpha}, \bar{s}_{\hat{y}}$ & $[0,1], \mathbb{R}_{\ge 0}$ & Rata-rata lebar pita ketidakpastian dan simpangan baku uji \\
+\end{longtable}
+\end{singlespace}
+
+% -------------------------------------------------------------------------
 % TUBUH UTAMA TUGAS AKHIR (Bab II.5, III.3, & V)
 % Penomoran angka Arab (1, 2, 3, ...)
 % -------------------------------------------------------------------------
@@ -328,6 +409,7 @@ Puji dan syukur penulis panjatkan ke hadirat Tuhan Yang Maha Esa atas segala rah
 \newpage
 \begin{singlespace}
     \bibliographystyle{apalike}
+    \def\UrlBreaks{\do\/\do-\do\_\do\@}
     \bibliography{references}
 \end{singlespace}
 

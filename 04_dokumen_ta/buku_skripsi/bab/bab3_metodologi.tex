@@ -1,132 +1,260 @@
-\chapter{Model}
+\chapter{Konstruksi Model dan Evaluasi Ketidakpastian Segmentasi Gambar}
 \label{chap:model}
 
-Bab ini menyajikan perumusan matematis secara umum bagi model segmentasi gambar berbasis \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal. Pembahasan mencakup representasi matematis gambar digital dan masalah segmentasi berbasis piksel, formulasi arsitektur berlapis beserta mekanisme pelatihan dan \textit{backward propagation} pada bobot berdistribusi Normal, prosedur prediksi berbasis pengambilan sampel acak $Z^{(\ell)}$ untuk pembentukan pita ketidakpastian persentil dan pengambilan keputusan kelas segmentasi beserta penyederhanaan komputasinya, serta definisi metrik evaluasi prediksi kontinu dan segmentasi gambar.
+Bab ini menyajikan perumusan matematis secara umum bagi model segmentasi gambar biner yang menggabungkan ekstraktor fitur berbasis lapisan konvolusi 2D dan \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal secara terpadu. Pembahasan mencakup representasi matematis gambar, target biner, dan pembobotan kelas, formulasi lapisan konvolusi 2D berbasis matriks potongan lokal dan arsitektur DNN berbobot Normal, mekanisme pelatihan serta penurunan perambatan balik secara terpadu, prosedur prediksi berbasis pengambilan sampel acak $Z^{(\ell)}$ dan aturan keputusan segmentasi, serta evaluasi hasil segmentasi dan ketidakpastian model.
 
 % =========================================================================
-% III.1 REPRESENTASI MATEMATIS GAMBAR DAN MASALAH SEGMENTASI
+% III.1 REPRESENTASI MATEMATIS GAMBAR, TARGET BINER, DAN BOBOT KELAS
 % =========================================================================
-\section{Representasi Matematis Gambar dan Masalah Segmentasi}
+\section{Representasi Matematis Gambar, Target Biner, dan Bobot Kelas}
 \label{sec:rep_gambar}
 
-Sebuah gambar digital berwarna berukuran $H \times W$ piksel ($H, W \in \mathbb{N}^+$) dimodelkan sebagai tensor diskrit tiga kanal $I \in \{0, 1, \dots, 255\}^{H \times W \times 3}$, sehingga total piksel pada satu gambar adalah $N_{\text{img}} = HW$. Mengadopsi pendekatan klasifikasi piksel tersupervisi berbasis ruang warna \cite{salinas2011using}, setiap piksel pada koordinat spasial $(u, v) \in \{1, \dots, H\} \times \{1, \dots, W\}$ dengan intensitas kanal merah, hijau, dan biru $(R_{u,v}, G_{u,v}, B_{u,v})$ dipetakan ke kubus satuan $[0, 1]^3$ melalui normalisasi linier:
+Sebuah gambar digital berwarna berukuran $H \times W$ piksel ($H, W \in \mathbb{N}^+$) dimodelkan sebagai tensor diskrit tiga kanal $I_{\text{raw}} \in \{0, 1, \dots, 255\}^{H \times W \times 3}$, sehingga total piksel pada satu gambar adalah $N_{\text{img}} = HW$. Setiap elemen intensitas kanal merah, hijau, dan biru pada koordinat spasial $(u, v) \in \{1, \dots, H\} \times \{1, \dots, W\}$ dinormalisasi secara linier menjadi tensor kontinu:
 \begin{equation*}
-    \mathbf{x}_p = \begin{bmatrix} \dfrac{R_{u,v}}{255} & \dfrac{G_{u,v}}{255} & \dfrac{B_{u,v}}{255} \end{bmatrix} \in [0, 1]^3,
+    I = \frac{1}{255}\,I_{\text{raw}} \in [0, 1]^{H \times W \times 3}.
 \end{equation*}
-dengan $p \in \{1, \dots, N_{\text{img}}\}$ menyatakan indeks tunggal piksel hasil perataan baris-demi-baris dari kisi dua dimensi $(u, v)$. Secara umum, himpunan fitur masukan untuk $N$ sampel piksel disusun menjadi matriks $X \in \mathbb{R}^{N \times D}$, dengan $D = 3$ pada representasi warna RGB murni tanpa penambahan koordinat spasial maupun deskriptor tekstur lokal.
+Berbeda dengan pendekatan klasifikasi piksel berbasis warna tunggal yang hanya memetakan tiap piksel secara terpisah \cite{salinas2011using}, tensor gambar $I$ dipertahankan dalam struktur kisi dua dimensi untuk diproses lebih lanjut oleh lapisan konvolusi 2D agar informasi konteks spasial di sekitar tiap piksel dapat diekstrak secara langsung.
 
-Dalam masalah segmentasi gambar biner antara kelas latar belakang (\textit{Background}, $y_p = 0$) dan kelas objek (\textit{Foreground/Object}, $y_p = 1$) yang disertai peta acuan (\textit{ground truth mask}) skala abu-abu $G_{u,v} \in \{0, 1, \dots, 255\}$, setiap piksel ke-$p$ berasosiasi dengan nilai target biner yang ditentukan menggunakan ambang batas $\tau \in (0, 255)$:
+Dalam masalah segmentasi gambar biner antara kelas latar belakang ($y = 0$) dan kelas objek ($y = 1$) yang disertai peta acuan (\textit{ground truth mask}) skala abu-abu $G \in \{0, 1, \dots, 255\}^{H \times W}$, dibentuk peta target biner dua dimensi $Y_{\text{2D}} \in \{0, 1\}^{H \times W}$ dengan entri pada posisi $(u, v)$ ditentukan menggunakan ambang batas $\tau \in (0, 255)$:
 \begin{equation*}
-    y_p = \begin{cases}
-        1, & G_{u,v} > \tau, \\
-        0, & G_{u,v} \le \tau.
+    y_{u, v} = \begin{cases}
+        1, & G_{u, v} > \tau, \\
+        0, & G_{u, v} \le \tau.
     \end{cases}
 \end{equation*}
-Penggabungan seluruh $N$ sampel piksel membentuk vektor target biner $Y \in \{0, 1\}^{N \times 1}$ dengan komponen $y_p \in \{0, 1\}$.
+Dengan pemetaan indeks baris-demi-baris $p = (u - 1)W + v \in \{1, \dots, N_{\text{img}}\}$, peta target $Y_{\text{2D}}$ diratakan menjadi vektor target satu gambar $\mathbf{y}_{\text{img}} \in \{0, 1\}^{N_{\text{img}} \times 1}$. Untuk sekumpulan $M \in \mathbb{N}^+$ gambar pelatihan yang masing-masing berukuran $H_m \times W_m$ ($m = 1, \dots, M$), penggabungan seluruh piksel membentuk vektor target biner $Y \in \{0, 1\}^{N \times 1}$ dengan jumlah total piksel latih $N = \sum_{m=1}^{M} H_m W_m$.
 
-Pada data gambar nyata, proporsi piksel antara kelas latar belakang dan objek sering kali tidak seimbang sehingga kelas mayoritas dapat mendominasi arah gradien selama pelatihan. Apabila himpunan piksel latih mentah memiliki ketimpangan kelas yang tajam, dibentuk himpunan latih seimbang melalui penarikan sampel berimbang (\textit{balanced pixel sampling}), yaitu mengambil $N_c \in \mathbb{N}^+$ piksel secara acak dari kelas \textit{Background} ($y_p = 0$) dan $N_c$ piksel dari kelas \textit{Object} ($y_p = 1$) sehingga ukuran total sampel pelatihan menjadi $N = 2 N_c$ dengan proporsi seragam $50\%$ per kelas.
+Karena struktur spasial dua dimensi gambar harus tetap utuh untuk operasi konvolusi, ketimpangan proporsi antara piksel latar belakang dan piksel objek tidak ditangani dengan membuang atau mengambil sebagian piksel secara acak, melainkan melalui pembobotan pada fungsi objektif. Misalkan $N_0 \in \mathbb{N}^+$ menyatakan banyaknya piksel kelas latar belakang ($y_p = 0$) dan $N_1 \in \mathbb{N}^+$ menyatakan banyaknya piksel kelas objek ($y_p = 1$) pada data pelatihan, dengan $N_0 + N_1 = N$. Ditetapkan bobot kelas invers-frekuensi $w_0 = \frac{N}{2 N_0}$ dan $w_1 = \frac{N}{2 N_1}$, sehingga bobot setiap piksel ke-$p$ ($p = 1, \dots, N$) didefinisikan sebagai:
+\begin{equation}
+    w_p = \begin{cases}
+        w_1, & y_p = 1, \\
+        w_0, & y_p = 0,
+    \end{cases} \label{eq:bab3_class_weight}
+\end{equation}
+yang disusun ke dalam vektor bobot $\mathbf{w} = [w_1, w_2, \dots, w_N]^T \in \mathbb{R}_{>0}^{N \times 1}$. Alur representasi tensor gambar ternormalisasi, pembentukan target biner, dan pembobotan kelas invers-frekuensi diilustrasikan pada Gambar~\ref{fig:rep_gambar_target}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig_rep_gambar_target.pdf}
+    \caption{Ilustrasi representasi matematis gambar masukan, konversi peta acuan menjadi target biner $Y_{\text{2D}}$ serta vektor $Y$, dan pembobotan kelas invers-frekuensi $\mathbf{w}$.}
+    \label{fig:rep_gambar_target}
+\end{figure}
 
 % =========================================================================
-% III.2 FORMULASI MODEL DNN BERBOBOT NORMAL UNTUK SEGMENTASI GAMBAR
+% III.2 FORMULASI MODEL LAPISAN KONVOLUSI 2D DAN DNN BERBOBOT NORMAL
 % =========================================================================
-\section{Formulasi Model DNN Berbobot Normal untuk Segmentasi Gambar}
+\section{Formulasi Lapisan Konvolusi 2D dan DNN Berbobot Normal}
 \label{sec:formulasi_model}
 
-% -------------------------------------------------------------------------
-\subsection{Pemetaan Jaringan Berlapis dan Parameter Model}
-\label{subsec:pemetaan_model}
+Bagian ini merumuskan arsitektur matematis model secara terpadu melalui tiga tahap. Pembahasan diawali dengan perumusan tahap ekstraksi fitur spasial oleh tumpukan lapisan konvolusi 2D, dilanjutkan dengan pemetaan jaringan DNN berbobot Normal beserta himpunan parameter terlatihnya, dan ditutup dengan penetapan fungsi objektif \textit{Weighted MSE}.
 
-Model yang dibangun berupa DNN dengan $L \ge 2$ lapisan yang memiliki konfigurasi simpul $n_0 \to n_1 \to \dots \to n_{L-1} \to n_L$, dengan dimensi masukan $n_0 = D$. Untuk tugas segmentasi gambar biner dengan vektor target $Y \in \{0, 1\}^{N \times 1}$ dan fungsi aktivasi \textit{Sigmoid} pada $(0, 1)$, dimensi lapisan keluaran ditetapkan sebesar $n_L = 1$, sementara formulasi matriks berlapis di bawah ini tetap berlaku umum untuk sembarang $n_L \in \mathbb{N}^+$. Merujuk pada Persamaan~\eqref{eq:bab2_matrix_W_reparam}, setiap matriks bobot pada lapisan $\ell \in \{1, 2, \dots, L\}$ merupakan peubah acak berdistribusi Normal yang direparameterisasi sebagai $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$, dengan $Z^{(\ell)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$. Pemetaan perambatan maju pada tingkat \textit{batch} untuk matriks masukan $X^{(0)} = X \in \mathbb{R}^{N \times n_0}$ dengan fungsi aktivasi \textit{Sigmoid} pada lapisan keluaran ($\ell = L$) dirumuskan secara umum sebagai:
+% -------------------------------------------------------------------------
+\subsection{Ekstraksi Fitur Spasial melalui Lapisan Konvolusi 2D}
+\label{subsec:cnn_frontend}
+
+Untuk mengekstrak representasi fitur spasial pada tingkat piksel tanpa menurunkan resolusi gambar, tahap awal model dibangun hanya menggunakan tumpukan $L_{\text{conv}} \ge 1$ lapisan konvolusi 2D tanpa lapisan \textit{pooling} maupun \textit{downsampling}. Untuk sebuah gambar masukan $A^{(0)} = I \in [0, 1]^{H \times W \times C_0}$ dengan banyaknya kanal masukan awal $C_0 = 3$ dan banyaknya piksel $N_{\text{img}} = HW$, setiap lapisan konvolusi ke-$r$ ($r \in \{1, \dots, L_{\text{conv}}\}$) memiliki konfigurasi ukuran kernel $k_r \times k_r$ dan banyaknya kanal keluaran $C_r \in \mathbb{N}^+$ yang dapat divariasikan sesuai desain eksperimen. Setiap lapisan $r$ memiliki matriks bobot filter deterministik $F^{(r)} \in \mathbb{R}^{(k_r^2 C_{r-1}) \times C_r}$ serta vektor baris bias $\mathbf{b}_c^{(r)} \in \mathbb{R}^{1 \times C_r}$.
+
+Dengan menetapkan langkah pergeseran $s = 1$ dan penambahan \textit{zero-padding} penjaga resolusi ($p_{\text{atas}, r} + p_{\text{bawah}, r} = k_r - 1$ serta $p_{\text{kiri}, r} + p_{\text{kanan}, r} = k_r - 1$) pada tensor masukan $A^{(r-1)}$ untuk membentuk $\tilde{A}^{(r-1)}$, setiap potongan lokal berukuran $k_r \times k_r \times C_{r-1}$ di seluruh $N_{\text{img}}$ posisi diratakan baris-demi-baris menjadi matriks potongan lokal $P^{(r)} \in \mathbb{R}^{N_{\text{img}} \times (k_r^2 C_{r-1})}$. Merujuk pada Persamaan~\eqref{eq:bab2_conv2d}, operasi konvolusi 2D dan aktivasi \textit{ReLU} pada setiap lapisan $r = 1, \dots, L_{\text{conv}}$ menghasilkan keluaran berukuran tetap $N_{\text{img}} \times C_r$:
 \begin{equation}
 \begin{aligned}
-    W^{(\ell)} &= M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}, && \ell = 1, \dots, L, \\
-    H^{(\ell)} &= X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)}, \quad X^{(\ell)} = f^{(\ell)}\!\left(H^{(\ell)}\right), && \ell = 1, \dots, L - 1, \\
-    H^{(L)} &= X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}, \quad \hat{Y} = f_{\mathrm{sig}}\!\left(H^{(L)}\right) \in (0, 1)^{N \times n_L},
+    U^{(r)} &= P^{(r)} F^{(r)} + \mathbf{1}_{N_{\text{img}}} \mathbf{b}_c^{(r)} \in \mathbb{R}^{N_{\text{img}} \times C_r}, \\
+    V^{(r)} &= f_{\mathrm{ReLU}}\!\left( U^{(r)} \right) \in \mathbb{R}_{\ge 0}^{N_{\text{img}} \times C_r}.
+\end{aligned}
+\label{eq:bab3_cnn_fwd}
+\end{equation}
+Untuk lapisan perantara ($r < L_{\text{conv}}$), matriks $V^{(r)}$ ditata ulang ke kisi dua dimensi menjadi tensor peta fitur $A^{(r)} \in \mathbb{R}_{\ge 0}^{H \times W \times C_r}$ guna membentuk matriks potongan lokal $P^{(r+1)}$ pada lapisan konvolusi berikutnya. Sementara itu, pada lapisan konvolusi terakhir ($r = L_{\text{conv}}$), matriks keluaran $X_{\text{conv}} = V^{(L_{\text{conv}})} \in \mathbb{R}_{\ge 0}^{N_{\text{img}} \times C_{L_{\text{conv}}}}$ sudah langsung berbentuk matriks fitur dua dimensi (satu baris per piksel). Penggabungan matriks $X_{\text{conv}}$ dari seluruh $M$ gambar pelatihan membentuk matriks masukan bagian DNN:
+\begin{equation*}
+    X^{(0)} \in \mathbb{R}_{\ge 0}^{N \times n_0}, \qquad n_0 = C_{L_{\text{conv}}}.
+\end{equation*}
+
+% -------------------------------------------------------------------------
+\subsection{Pemetaan Jaringan DNN Berbobot Normal dan Parameter Model}
+\label{subsec:pemetaan_model}
+
+Bagian kedua model berupa DNN dengan bobot berdistribusi Normal yang terdiri atas $L_{\text{DNN}} \ge 2$ lapisan dengan konfigurasi simpul $n_0 \to n_1 \to \dots \to n_{L_{\text{DNN}}-1} \to n_{L_{\text{DNN}}}$, di mana dimensi masukan berasal dari keluaran lapisan konvolusi 2D ($n_0 = C_{L_{\text{conv}}}$) dan banyaknya lapisan $L_{\text{DNN}}$ beserta banyaknya neuron pada tiap lapisan tersembunyi ($n_1, \dots, n_{L_{\text{DNN}}-1}$) merupakan bagian yang dapat divariasikan. Untuk segmentasi gambar biner dengan target $Y \in \{0, 1\}^{N \times 1}$, dimensi lapisan keluaran ditetapkan sebesar $n_{L_{\text{DNN}}} = 1$ dengan fungsi aktivasi \textit{Sigmoid}, sementara seluruh lapisan tersembunyi ($\ell = 1, \dots, L_{\text{DNN}}-1$) menggunakan fungsi aktivasi \textit{ReLU}.
+
+Merujuk pada Persamaan~\eqref{eq:bab2_matrix_W_reparam}, setiap matriks bobot pada lapisan $\ell = 1, \dots, L_{\text{DNN}}$ dimodelkan sebagai peubah acak berdistribusi Normal dengan kovariansi diagonal yang diparameterisasi ulang sebagai $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$, dengan $Z^{(\ell)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$. Pemetaan perambatan maju pada bagian DNN untuk matriks masukan $X^{(0)} \in \mathbb{R}^{N \times n_0}$ dirumuskan sebagai:
+\begin{equation}
+\begin{aligned}
+    W^{(\ell)} &= M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}, && \ell = 1, \dots, L_{\text{DNN}}, \\
+    H^{(\ell)} &= X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)}, && \ell = 1, \dots, L_{\text{DNN}} - 1, \\
+    X^{(\ell)} &= f_{\mathrm{ReLU}}\!\left(H^{(\ell)}\right), && \ell = 1, \dots, L_{\text{DNN}} - 1, \\
+    H^{(L_{\text{DNN}})} &= X^{(L_{\text{DNN}}-1)} W^{(L_{\text{DNN}})} + \mathbf{1}_N \mathbf{b}^{(L_{\text{DNN}})}, \\
+    \hat{Y} &= f_{\mathrm{sig}}\!\left(H^{(L_{\text{DNN}})}\right) \in (0, 1)^{N \times 1}.
 \end{aligned}
 \label{eq:bab3_model_fwd}
 \end{equation}
-di mana $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ adalah fungsi aktivasi \textit{Sigmoid} atau \textit{ReLU} yang diterapkan secara elemen-demi-elemen. Himpunan seluruh parameter yang dilatih dinotasikan sebagai $\Theta = \left\{ M^{(\ell)},\; \Sigma^{(\ell)},\; \mathbf{b}^{(\ell)} \right\}_{\ell=1}^L$, dengan total parameter skalar yang harus dioptimasi sebanyak:
+
+Himpunan seluruh parameter terlatih gabungan yang dioptimasi secara terpadu terdiri atas parameter deterministik lapisan konvolusi 2D dan parameter distribusi bobot serta bias DNN, yakni:
 \begin{equation*}
-    |\Theta| = \sum_{\ell=1}^{L} \left( 2\,n_{\ell-1} n_\ell + n_\ell \right) = \sum_{\ell=1}^{L} n_\ell \left( 2\,n_{\ell-1} + 1 \right).
+    \Theta = \left\{ F^{(r)},\; \mathbf{b}_c^{(r)} \right\}_{r=1}^{L_{\text{conv}}} \cup \left\{ M^{(\ell)},\; \Sigma^{(\ell)},\; \mathbf{b}^{(\ell)} \right\}_{\ell=1}^{L_{\text{DNN}}},
 \end{equation*}
+dengan total parameter skalar yang harus dioptimasi sebanyak:
+\begin{equation*}
+    |\Theta| = \sum_{r=1}^{L_{\text{conv}}} C_r \left( k_r^2\, C_{r-1} + 1 \right) + \sum_{\ell=1}^{L_{\text{DNN}}} n_\ell \left( 2\,n_{\ell-1} + 1 \right).
+\end{equation*}
+Alur arsitektur terpadu gabungan antara tahap ekstraksi fitur konvolusi 2D dan tahap DNN berbobot Normal diilustrasikan pada Gambar~\ref{fig:arsitektur_model}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig_arsitektur_model.pdf}
+    \caption{Arsitektur terpadu model segmentasi gambar biner yang menggabungkan tumpukan lapisan konvolusi 2D tanpa \textit{pooling} dan DNN dengan bobot berdistribusi Normal.}
+    \label{fig:arsitektur_model}
+\end{figure}
 
 % -------------------------------------------------------------------------
-\subsection{Fungsi Objektif dan Inisialisasi Parameter}
+\subsection{Fungsi Objektif \textit{Weighted MSE}}
 \label{subsec:optimasi_pelatihan}
 
-Pelatihan model bertujuan memperoleh konfigurasi parameter optimal $\Theta^*$ yang meminimumkan fungsi objektif \textit{Mean Squared Error} (MSE) sebagaimana pada Persamaan~\eqref{eq:bab2_loss_mse}, yang untuk target biner $Y \in \{0, 1\}^{N \times 1}$ dituliskan sebagai:
+Pelatihan model secara terpadu bertujuan memperoleh konfigurasi parameter optimal $\Theta^*$ yang meminimumkan fungsi objektif \textit{Weighted Mean Squared Error} (Weighted MSE) pada Persamaan~\eqref{eq:bab2_loss_wmse}. Dengan menyertakan vektor bobot kelas $\mathbf{w}$ dari Persamaan~\eqref{eq:bab3_class_weight}, permasalahan optimasi untuk segmentasi gambar biner dengan target $Y \in \{0, 1\}^{N \times 1}$ dirumuskan sebagai:
 \begin{equation*}
-    \Theta^* = \arg\min_{\Theta} \;\mathcal{L}(\Theta) = \arg\min_{\Theta} \;\frac{1}{2N} \sum_{p=1}^{N} \left( y_p - \hat{y}_p \right)^2.
+    \Theta^* = \arg\min_{\Theta} \;\mathcal{L}(\Theta) = \arg\min_{\Theta} \;\frac{1}{2N} \sum_{p=1}^{N} w_p \left( y_p - \hat{y}_p \right)^2.
 \end{equation*}
-Pada segmentasi gambar biner, fungsi kerugian tersebut mengukur jarak kuadratik antara keluaran prediksi kontinu $\hat{y}_p \in (0, 1)$ dan nilai target biner $y_p \in \{0, 1\}$ ($0$ untuk \textit{Background} dan $1$ untuk \textit{Object}).
-
-Untuk memulai optimasi iteratif, parameter awal $\Theta_0 = \{M^{(\ell)}_0, \Sigma^{(\ell)}_0, \mathbf{b}^{(\ell)}_0\}_{\ell=1}^L$ dapat ditetapkan melalui dua skema inisialisasi umum:
-\begin{enumerate}
-    \item \textbf{Inisialisasi Deterministik Terstruktur (Barisan Aritmetika)}: Elemen $M^{(\ell)}_0$ dan $\mathbf{b}^{(\ell)}_0$ diisi secara berurutan menurut kelipatan suatu selisih konstan $\Delta > 0$, sedangkan matriks simpangan baku awal ditetapkan proporsional sebesar $\Sigma^{(\ell)}_0 = \rho\,M^{(\ell)}_0$ untuk suatu faktor skala $\rho > 0$.
-    \item \textbf{Inisialisasi Stokastik Normal Baku}: Elemen rata-rata bobot dan bias dibangkitkan secara independen dari distribusi Normal Baku, $M^{(\ell)}_{0;\, k, j} \sim \mathcal{N}(0, 1)$ dan $b^{(\ell)}_{0;\, j} \sim \mathcal{N}(0, 1)$, sedangkan simpangan baku awal dijamin tak-negatif melalui $\Sigma^{(\ell)}_{0;\, k, j} = \rho\,\big|\xi^{(\ell)}_{k, j}\big|$ dengan $\xi^{(\ell)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$ dan $\rho > 0$.
-\end{enumerate}
+Fungsi objektif tersebut menyeimbangkan kontribusi galat antara kelas latar belakang ($y_p = 0$) dan kelas objek ($y_p = 1$) meskipun proporsi piksel kedua kelas pada data pelatihan tidak seimbang. Proses optimasi iteratif dimulai dari suatu konfigurasi parameter awal $\Theta_0$ dan diperbarui menggunakan algoritma berbasis gradien.
 
 % =========================================================================
-% III.3 PELATIHAN DAN BACKWARD PROPAGATION PADA BOBOT BERDISTRIBUSI NORMAL
+% III.3 PELATIHAN DAN PERAMBATAN BALIK TERPADU
 % =========================================================================
-\section{Pelatihan dan \textit{Backward Propagation} pada Bobot Berdistribusi Normal}
+\section{Pelatihan dan Perambatan Balik Terpadu}
 \label{sec:backprop_model}
+
+Untuk mengoptimasi seluruh parameter konvolusi 2D maupun DNN secara simultan, bagian ini menjabarkan prosedur pelatihan dan perhitungan gradien secara mundur. Pembahasan mencakup aturan pembaruan \textit{Gradient Descent}, penurunan gradien parameter pada bagian DNN dengan aturan rantai matriks, serta penurunan gradien pada lapisan konvolusi 2D.
 
 % -------------------------------------------------------------------------
 \subsection{Aturan Pembaruan \textit{Gradient Descent}}
 \label{subsec:gd_model}
 
-Mengacu pada Persamaan~\eqref{eq:bab2_gd_umum}, parameter model pada setiap lapisan $\ell \in \{1, \dots, L\}$ diperbarui pada iterasi ke-$t$ ($t = 0, 1, \dots, T - 1$) dengan laju pembelajaran $\eta > 0$ melalui aturan \textit{Gradient Descent}:
+Mengacu pada Persamaan~\eqref{eq:bab2_gd_umum}, seluruh parameter model baik pada bagian lapisan konvolusi 2D ($r = 1, \dots, L_{\text{conv}}$) maupun bagian DNN berbobot Normal ($\ell = 1, \dots, L_{\text{DNN}}$) diperbarui secara simultan pada setiap iterasi ke-$t$ ($t = 0, 1, \dots, T - 1$) dengan laju pembelajaran $\eta > 0$:
 \begin{align*}
-    M^{(\ell)}_{t+1} &= M^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial M^{(\ell)}_t}, \\
+    F^{(r)}_{t+1} &= F^{(r)}_t - \eta \frac{\partial \mathcal{L}}{\partial F^{(r)}_t}, &
+    \mathbf{b}^{(r)}_{c,\, t+1} &= \mathbf{b}^{(r)}_{c,\, t} - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(r)}_{c,\, t}}, \\
+    M^{(\ell)}_{t+1} &= M^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial M^{(\ell)}_t}, &
     \Sigma^{(\ell)}_{t+1} &= \Sigma^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}_t}, \\
     \mathbf{b}^{(\ell)}_{t+1} &= \mathbf{b}^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}_t}.
 \end{align*}
-Pada setiap iterasi ke-$t$, matriks acak $Z^{(\ell)}_t \sim \mathcal{N}(\mathbf{0}, I)$ dibangkitkan satu kali saat perambatan maju pada Persamaan~\eqref{eq:bab3_model_fwd} untuk memperoleh $\hat{Y}_t$, dan nilainya dipertahankan selama proses \textit{backward propagation} pada iterasi tersebut guna mengevaluasi gradien terhadap $M^{(\ell)}_t$, $\Sigma^{(\ell)}_t$, dan $\mathbf{b}^{(\ell)}_t$.
+Sebelum iterasi pelatihan dimulai, dibangkitkan satu realisasi matriks peubah acak Normal Baku $Z^{(\ell)} \sim \mathcal{N}(\mathbf{0}, I)$ ($\ell = 1, \dots, L_{\text{DNN}}$) yang dipertahankan tetap sepanjang seluruh iterasi pelatihan $t = 0, 1, \dots, T - 1$, baik saat perambatan maju pada Persamaan~\eqref{eq:bab3_model_fwd} untuk mengevaluasi $\hat{Y}_t$ maupun saat perambatan balik untuk menghitung gradien terhadap seluruh parameter. Alur lengkap proses pelatihan iteratif dari inisialisasi hingga diperoleh parameter optimal $\Theta^*$ dirangkum dalam diagram alir pada Gambar~\ref{fig:flowchart_pelatihan}.
 
-Perlu dicatat bahwa pembaruan $\Sigma^{(\ell)}_{t+1} = \Sigma^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}_t}$ tidak membatasi tanda $\sigma^{(\ell)}_{k, j}$ tetap positif. Namun secara probabilistik, karena distribusi Normal Baku simetris terhadap nol ($-Z^{(\ell)}_{k, j} \stackrel{d}{=} Z^{(\ell)}_{k, j}$), tanda negatif pada $\sigma^{(\ell)}_{k, j}$ tidak mengubah distribusi bobot acak:
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_flowchart_pelatihan.pdf}
+    \caption{Diagram alir (\textit{flowchart}) proses pelatihan terpadu model Konvolusi 2D--DNN berbobot Normal menggunakan \textit{Gradient Descent}.}
+    \label{fig:flowchart_pelatihan}
+\end{figure}
+
+Perlu dicatat bahwa aturan pembaruan $\Sigma^{(\ell)}_{t+1} = \Sigma^{(\ell)}_t - \eta \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}_t}$ tidak membatasi tanda $\sigma^{(\ell)}_{k, j}$ tetap positif. Secara probabilistik, karena distribusi Normal Baku simetris terhadap nol ($-Z^{(\ell)}_{k, j} \stackrel{d}{=} Z^{(\ell)}_{k, j}$), tanda negatif pada $\sigma^{(\ell)}_{k, j}$ tidak mengubah distribusi bobot acak:
 \begin{equation*}
     w^{(\ell)}_{k, j} = \mu^{(\ell)}_{k, j} + \sigma^{(\ell)}_{k, j} Z^{(\ell)}_{k, j} \sim \mathcal{N}\!\left( \mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2 \right),
 \end{equation*}
 sehingga variansi bobot $(\sigma^{(\ell)}_{k, j})^2 \ge 0$ tetap terdefinisi sah untuk setiap nilai $\sigma^{(\ell)}_{k, j} \in \mathbb{R}$.
 
 % -------------------------------------------------------------------------
-\subsection{Gradien Parameter pada Lapisan Keluaran (\texorpdfstring{$\ell = L$}{l = L})}
-\label{subsec:backprop_output}
+\subsection{Gradien Parameter pada Bagian DNN}
+\label{subsec:backprop_dnn}
 
-Pada lapisan keluaran ($\ell = L$) dengan $H^{(L)} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}$, $W^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$, dan aktivasi \textit{Sigmoid} $\hat{Y} = f_{\mathrm{sig}}(H^{(L)})$, diferensiasi fungsi objektif MSE pada Persamaan~\eqref{eq:bab2_loss_mse} terhadap matriks prediksi memberikan $\frac{\partial \mathcal{L}}{\partial \hat{Y}} = \frac{1}{N}\left(\hat{Y} - Y\right) \in \mathbb{R}^{N \times n_L}$. Dengan menerapkan aturan rantai dan turunan \textit{Sigmoid} pada Definisi~\ref{def:sigmoid}, gradien terhadap matriks pra-aktivasi lapisan keluaran $H^{(L)}$ adalah:
+Pada lapisan keluaran DNN ($\ell = L_{\text{DNN}}$, $n_{L_{\text{DNN}}} = 1$), dari Persamaan~\eqref{eq:bab3_model_fwd} diketahui $H^{(L_{\text{DNN}})} = X^{(L_{\text{DNN}}-1)} W^{(L_{\text{DNN}})} + \mathbf{1}_N \mathbf{b}^{(L_{\text{DNN}})}$, $W^{(L_{\text{DNN}})} = M^{(L_{\text{DNN}})} + \Sigma^{(L_{\text{DNN}})} \odot Z^{(L_{\text{DNN}})}$, dan $\hat{Y} = f_{\mathrm{sig}}\!\left(H^{(L_{\text{DNN}})}\right)$. Turunan fungsi objektif $\mathcal{L} = \frac{1}{2N} \sum_{p=1}^{N} w_p (y_p - \hat{y}_p)^2$ terhadap vektor prediksi $\hat{Y}$ dalam bentuk matriks adalah:
+\begin{equation*}
+    \frac{\partial \mathcal{L}}{\partial \hat{Y}} = \frac{1}{N}\,\mathbf{w} \odot \left( \hat{Y} - Y \right) \in \mathbb{R}^{N \times 1}.
+\end{equation*}
+Dengan menerapkan aturan rantai pada bentuk matriks dan turunan fungsi \textit{Sigmoid} pada Definisi~\ref{def:sigmoid}, diperoleh gradien terhadap pra-aktivasi lapisan keluaran $H^{(L_{\text{DNN}})}$:
 \begin{equation}
-    \frac{\partial \mathcal{L}}{\partial H^{(L)}} = \frac{\partial \mathcal{L}}{\partial \hat{Y}} \odot f_{\mathrm{sig}}'\!\left(H^{(L)}\right) = \frac{1}{N} \left( \hat{Y} - Y \right) \odot \hat{Y} \odot \left( \mathbf{1}_{N \times n_L} - \hat{Y} \right) \in \mathbb{R}^{N \times n_L}, \label{eq:bab3_dL_dHL}
+    \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}}
+    = \frac{\partial \mathcal{L}}{\partial \hat{Y}} \odot f_{\mathrm{sig}}'\!\left( H^{(L_{\text{DNN}})} \right)
+    = \frac{1}{N}\,\mathbf{w} \odot \left( \hat{Y} - Y \right) \odot \hat{Y} \odot \left( \mathbf{1}_N - \hat{Y} \right) \in \mathbb{R}^{N \times 1}. \label{eq:bab3_dL_dHL}
 \end{equation}
-di mana $\mathbf{1}_{N \times n_L} \in \mathbb{R}^{N \times n_L}$ menyatakan matriks bernilai satu.
-
-Selanjutnya, karena $W^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$ memiliki turunan parsial elemen-demi-elemen $\frac{\partial w^{(L)}_{k, j}}{\partial \mu^{(L)}_{k, j}} = 1$ dan $\frac{\partial w^{(L)}_{k, j}}{\partial \sigma^{(L)}_{k, j}} = z^{(L)}_{k, j}$, penerapan aturan rantai dari Persamaan~\eqref{eq:bab3_dL_dHL} menghasilkan gradien parameter lapisan keluaran:
+Selanjutnya, dari Persamaan~\eqref{eq:bab3_dL_dHL} dan aturan rantai langsung pada bentuk matriks terhadap $H^{(L_{\text{DNN}})}$ dan $W^{(L_{\text{DNN}})}$, gradien parameter lapisan keluaran serta perambatan galat ke aktivasi masukan $X^{(L_{\text{DNN}}-1)}$ diperoleh sebagai:
 \begin{align*}
-    \frac{\partial \mathcal{L}}{\partial W^{(L)}} &= \left( X^{(L-1)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L)}} \in \mathbb{R}^{n_{L-1} \times n_L}, \\
-    \frac{\partial \mathcal{L}}{\partial M^{(L)}} &= \frac{\partial \mathcal{L}}{\partial W^{(L)}} \in \mathbb{R}^{n_{L-1} \times n_L}, \\
-    \frac{\partial \mathcal{L}}{\partial \Sigma^{(L)}} &= \frac{\partial \mathcal{L}}{\partial W^{(L)}} \odot Z^{(L)} \in \mathbb{R}^{n_{L-1} \times n_L}, \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L)}} \in \mathbb{R}^{1 \times n_L}.
+    \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}})}}
+    &= \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}} \frac{\partial H^{(L_{\text{DNN}})}}{\partial W^{(L_{\text{DNN}})}}
+    = \left( X^{(L_{\text{DNN}}-1)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}} \in \mathbb{R}^{n_{L_{\text{DNN}}-1} \times 1}, \\
+    \frac{\partial \mathcal{L}}{\partial M^{(L_{\text{DNN}})}}
+    &= \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}})}} \odot \frac{\partial W^{(L_{\text{DNN}})}}{\partial M^{(L_{\text{DNN}})}}
+    = \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}})}} \in \mathbb{R}^{n_{L_{\text{DNN}}-1} \times 1}, \\
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(L_{\text{DNN}})}}
+    &= \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}})}} \odot \frac{\partial W^{(L_{\text{DNN}})}}{\partial \Sigma^{(L_{\text{DNN}})}}
+    = \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}})}} \odot Z^{(L_{\text{DNN}})} \in \mathbb{R}^{n_{L_{\text{DNN}}-1} \times 1}, \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L_{\text{DNN}})}}
+    &= \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}} \frac{\partial H^{(L_{\text{DNN}})}}{\partial \mathbf{b}^{(L_{\text{DNN}})}}
+    = \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}} \in \mathbb{R}^{1 \times 1}, \\
+    \frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-1)}}
+    &= \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}} \frac{\partial H^{(L_{\text{DNN}})}}{\partial X^{(L_{\text{DNN}}-1)}}
+    = \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}})}} \left( W^{(L_{\text{DNN}})} \right)^T \in \mathbb{R}^{N \times n_{L_{\text{DNN}}-1}}.
 \end{align*}
+
+Pada lapisan tersembunyi $\ell \in \{L_{\text{DNN}} - 1, \dots, 2, 1\}$ dengan aktivasi \textit{ReLU} $X^{(\ell)} = f_{\mathrm{ReLU}}\!\left( H^{(\ell)} \right)$ dan $H^{(\ell)} = X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)}$, aturan rantai pada bentuk matriks diterapkan secara mundur dari satu lapisan ke lapisan sebelumnya:
+
+\noindent \textbf{Perambatan balik pada lapisan $\ell = L_{\text{DNN}} - 1$}: \\
+Dari gradien $\frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-1)}}$ di atas, turunan terhadap pra-aktivasi $H^{(L_{\text{DNN}}-1)}$, parameter lapisan $L_{\text{DNN}} - 1$, dan perambatan galat ke $X^{(L_{\text{DNN}}-2)}$ adalah:
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-1)}}
+    &= \frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-1)}} \odot f_{\mathrm{ReLU}}'\!\left( H^{(L_{\text{DNN}}-1)} \right) \in \mathbb{R}^{N \times n_{L_{\text{DNN}}-1}}, \\
+    \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}}-1)}}
+    &= \left( X^{(L_{\text{DNN}}-2)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-1)}} \in \mathbb{R}^{n_{L_{\text{DNN}}-2} \times n_{L_{\text{DNN}}-1}}, \\
+    \frac{\partial \mathcal{L}}{\partial M^{(L_{\text{DNN}}-1)}}
+    &= \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}}-1)}}, \qquad
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(L_{\text{DNN}}-1)}}
+    = \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}}-1)}} \odot Z^{(L_{\text{DNN}}-1)}, \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L_{\text{DNN}}-1)}}
+    &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-1)}} \in \mathbb{R}^{1 \times n_{L_{\text{DNN}}-1}}, \\
+    \frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-2)}}
+    &= \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-1)}} \left( W^{(L_{\text{DNN}}-1)} \right)^T \in \mathbb{R}^{N \times n_{L_{\text{DNN}}-2}}.
+\end{align*}
+
+\noindent \textbf{Perambatan balik pada lapisan $\ell = L_{\text{DNN}} - 2$}: \\
+Dengan pola yang sama, dari $\frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-2)}}$ diperoleh gradien pada lapisan $L_{\text{DNN}} - 2$:
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-2)}}
+    &= \frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-2)}} \odot f_{\mathrm{ReLU}}'\!\left( H^{(L_{\text{DNN}}-2)} \right) \in \mathbb{R}^{N \times n_{L_{\text{DNN}}-2}}, \\
+    \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}}-2)}}
+    &= \left( X^{(L_{\text{DNN}}-3)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-2)}} \in \mathbb{R}^{n_{L_{\text{DNN}}-3} \times n_{L_{\text{DNN}}-2}}, \\
+    \frac{\partial \mathcal{L}}{\partial M^{(L_{\text{DNN}}-2)}}
+    &= \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}}-2)}}, \qquad
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(L_{\text{DNN}}-2)}}
+    = \frac{\partial \mathcal{L}}{\partial W^{(L_{\text{DNN}}-2)}} \odot Z^{(L_{\text{DNN}}-2)}, \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(L_{\text{DNN}}-2)}}
+    &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-2)}} \in \mathbb{R}^{1 \times n_{L_{\text{DNN}}-2}}, \\
+    \frac{\partial \mathcal{L}}{\partial X^{(L_{\text{DNN}}-3)}}
+    &= \frac{\partial \mathcal{L}}{\partial H^{(L_{\text{DNN}}-2)}} \left( W^{(L_{\text{DNN}}-2)} \right)^T \in \mathbb{R}^{N \times n_{L_{\text{DNN}}-3}}.
+\end{align*}
+
+\noindent \textbf{Perambatan balik umum pada lapisan tersembunyi ($\ell \in \{L_{\text{DNN}} - 1, \dots, 2, 1\}$)}: \\
+Secara umum, untuk setiap lapisan tersembunyi $\ell \in \{L_{\text{DNN}} - 1, \dots, 2, 1\}$ berlaku:
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial H^{(\ell)}}
+    &= \frac{\partial \mathcal{L}}{\partial X^{(\ell)}} \odot f_{\mathrm{ReLU}}'\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell}, \\
+    \frac{\partial \mathcal{L}}{\partial W^{(\ell)}}
+    &= \left( X^{(\ell-1)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \\
+    \frac{\partial \mathcal{L}}{\partial M^{(\ell)}}
+    &= \frac{\partial \mathcal{L}}{\partial W^{(\ell)}}, \qquad
+    \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}}
+    = \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} \odot Z^{(\ell)}, \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}}
+    &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{1 \times n_\ell}, \\
+    \frac{\partial \mathcal{L}}{\partial X^{(\ell-1)}}
+    &= \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \left( W^{(\ell)} \right)^T \in \mathbb{R}^{N \times n_{\ell-1}}.
+\end{align*}
+Pada akhir rekursi ($\ell = 1$), diperoleh matriks gradien terhadap masukan DNN $\frac{\partial \mathcal{L}}{\partial X^{(0)}} \in \mathbb{R}^{N \times C_{L_{\text{conv}}}}$ yang menjadi titik awal perambatan balik menuju lapisan konvolusi 2D.
 
 % -------------------------------------------------------------------------
-\subsection{Gradien Parameter pada \textit{Hidden Layer} (\texorpdfstring{$\ell = L - 1, \dots, 1$}{l = L - 1, ..., 1})}
-\label{subsec:backprop_hidden}
+\subsection{Gradien Parameter pada Lapisan Konvolusi 2D}
+\label{subsec:backprop_cnn}
 
-Perambatan balik galat dari lapisan keluaran menuju aktivasi \textit{hidden layer} terakhir $X^{(L-1)}$ dievaluasi terhadap realisasi bobot aktif $W^{(L)} = M^{(L)} + \Sigma^{(L)} \odot Z^{(L)}$ menggunakan Persamaan~\eqref{eq:bab3_dL_dHL}:
+Untuk melanjutkan perambatan balik ke lapisan konvolusi 2D, baris-baris pada gradien masukan DNN $\frac{\partial \mathcal{L}}{\partial X^{(0)}}$ dipisahkan kembali berdasarkan gambar pelatihan asalnya menjadi matriks $\frac{\partial \mathcal{L}}{\partial V^{(L_{\text{conv}})}} \in \mathbb{R}^{N_{\text{img}} \times C_{L_{\text{conv}}}}$ bagi masing-masing gambar.
+
+Ditinjau suatu gambar pelatihan berukuran $H \times W$ dengan $N_{\text{img}} = HW$ piksel dan matriks potongan lokal $P^{(r)} \in \mathbb{R}^{N_{\text{img}} \times (k_r^2 C_{r-1})}$ pada lapisan konvolusi ke-$r$ ($r \in \{L_{\text{conv}}, L_{\text{conv}} - 1, \dots, 1\}$). Berdasarkan Persamaan~\eqref{eq:bab3_cnn_fwd}, yaitu $U^{(r)} = P^{(r)} F^{(r)} + \mathbf{1}_{N_{\text{img}}} \mathbf{b}_c^{(r)}$ dan $V^{(r)} = f_{\mathrm{ReLU}}\!\left( U^{(r)} \right)$, penerapan aturan rantai langsung pada bentuk matriks menghasilkan perhitungan rekursif:
 \begin{align*}
-    \frac{\partial \mathcal{L}}{\partial X^{(L-1)}} &= \frac{\partial \mathcal{L}}{\partial H^{(L)}} \left( W^{(L)} \right)^T \\
-    &= \frac{1}{N} \left[ \left( \hat{Y} - Y \right) \odot \hat{Y} \odot \left( \mathbf{1}_{N \times n_L} - \hat{Y} \right) \right] \left( W^{(L)} \right)^T \in \mathbb{R}^{N \times n_{L-1}}.
+    \frac{\partial \mathcal{L}}{\partial U^{(r)}}
+    &= \frac{\partial \mathcal{L}}{\partial V^{(r)}} \odot f_{\mathrm{ReLU}}'\!\left( U^{(r)} \right) \in \mathbb{R}^{N_{\text{img}} \times C_r}, \\
+    \frac{\partial \mathcal{L}}{\partial F^{(r)}}
+    &= \frac{\partial \mathcal{L}}{\partial U^{(r)}} \frac{\partial U^{(r)}}{\partial F^{(r)}}
+    = \left( P^{(r)} \right)^T \frac{\partial \mathcal{L}}{\partial U^{(r)}} \in \mathbb{R}^{(k_r^2 C_{r-1}) \times C_r}, \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}_c^{(r)}}
+    &= \frac{\partial \mathcal{L}}{\partial U^{(r)}} \frac{\partial U^{(r)}}{\partial \mathbf{b}_c^{(r)}}
+    = \mathbf{1}_{N_{\text{img}}}^T \frac{\partial \mathcal{L}}{\partial U^{(r)}} \in \mathbb{R}^{1 \times C_r}, \\
+    \frac{\partial \mathcal{L}}{\partial P^{(r)}}
+    &= \frac{\partial \mathcal{L}}{\partial U^{(r)}} \frac{\partial U^{(r)}}{\partial P^{(r)}}
+    = \frac{\partial \mathcal{L}}{\partial U^{(r)}} \left( F^{(r)} \right)^T \in \mathbb{R}^{N_{\text{img}} \times (k_r^2 C_{r-1})}.
 \end{align*}
-Secara rekursif untuk setiap \textit{hidden layer} $\ell \in \{L - 1, L - 2, \dots, 1\}$ dengan kondisi batas $X^{(0)} = X \in \mathbb{R}^{N \times D}$ dan bobot tereparameterisasi $W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)}$, gradien fungsi objektif $\mathcal{L}$ terhadap $M^{(\ell)}$, $\Sigma^{(\ell)}$, dan $\mathbf{b}^{(\ell)}$ serta perambatan galat ke lapisan sebelumnya memenuhi:
-\begin{align*}
-    \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial X^{(\ell)}} \odot {f^{(\ell)}}'\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell}, \\
-    \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} &= \left( X^{(\ell-1)} \right)^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \\
-    \frac{\partial \mathcal{L}}{\partial M^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \\
-    \frac{\partial \mathcal{L}}{\partial \Sigma^{(\ell)}} &= \frac{\partial \mathcal{L}}{\partial W^{(\ell)}} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \\
-    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(\ell)}} &= \mathbf{1}_N^T \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \in \mathbb{R}^{1 \times n_\ell}, \\
-    \frac{\partial \mathcal{L}}{\partial X^{(\ell-1)}} &= \frac{\partial \mathcal{L}}{\partial H^{(\ell)}} \left( W^{(\ell)} \right)^T \in \mathbb{R}^{N \times n_{\ell-1}}.
-\end{align*}
-Formulasi di atas berlaku umum bagi model berbobot Normal; untuk kasus khusus deterministik ($\Sigma^{(\ell)} = \mathbf{0}$ sehingga $W^{(\ell)} = M^{(\ell)}$), persamaan pembaruan $\Sigma^{(\ell)}$ tidak diperlukan dan aturan rantai tersebut tereduksi langsung menjadi \textit{backward propagation} pada DNN deterministik.
+Untuk sekumpulan $M$ gambar pelatihan, gradien akhir $\frac{\partial \mathcal{L}}{\partial F^{(r)}}$ dan $\frac{\partial \mathcal{L}}{\partial \mathbf{b}_c^{(r)}}$ merupakan hasil penjumlahan kontribusi gradien dari seluruh $M$ gambar. Selanjutnya, selama $r > 1$, elemen-elemen gradien pada matriks potongan lokal $\frac{\partial \mathcal{L}}{\partial P^{(r)}}$ diakumulasikan kembali ke koordinat piksel asalnya pada tensor ber-\textit{padding} $\tilde{A}^{(r-1)}$ dengan menjumlahkan seluruh kontribusi dari potongan lokal yang saling tumpang-tindih. Setelah elemen pada tepi \textit{zero-padding} dibuang dan hasilnya diratakan baris-demi-baris, diperoleh gradien keluaran lapisan konvolusi sebelumnya $\frac{\partial \mathcal{L}}{\partial V^{(r-1)}} \in \mathbb{R}^{N_{\text{img}} \times C_{r-1}}$ untuk diteruskan mundur hingga $r = 1$.
 
 % =========================================================================
 % III.4 PREDIKSI BERBASIS SAMPEL Z^(l) DAN KEPUTUSAN SEGMENTASI
@@ -134,115 +262,69 @@ Formulasi di atas berlaku umum bagi model berbobot Normal; untuk kasus khusus de
 \section{Prediksi Berbasis Sampel \texorpdfstring{$Z^{(\ell)}$}{Z} dan Keputusan Segmentasi}
 \label{sec:keputusan_segmentasi}
 
+Setelah parameter optimal model diperoleh dari proses pelatihan, bagian ini menguraikan prosedur inferensi untuk menghasilkan peta segmentasi beserta ukuran ketidakpastiannya. Uraian meliputi perambatan maju stokastik berbasis $S$ realisasi sampel $Z^{(\ell, s)}$ dan pita ketidakpastian, aturan keputusan kelas biner beserta rekonstruksi peta, serta evaluasi segmentasi dan metrik ketidakpastian prediksi.
+
 % -------------------------------------------------------------------------
-\subsection{\textit{Forward Pass} Sampel \texorpdfstring{$Z^{(\ell)}$}{Z} dan Pita Ketidakpastian}
+\subsection{Perambatan Maju Sampel \texorpdfstring{$Z^{(\ell)}$}{Z} dan Pita Ketidakpastian}
 \label{subsec:sampling_forward_pass}
 
-Setelah pelatihan selesai dan parameter optimal $\Theta^* = \left\{ M^{(\ell)*},\; \Sigma^{(\ell)*},\; \mathbf{b}^{(\ell)*} \right\}_{\ell=1}^L$ dibekukan, prediksi sekaligus pengukuran ketidakpastian pada matriks data masukan $X_* \in \mathbb{R}^{N_* \times D}$ dijalankan melalui \textit{forward pass} stokastik sebanyak $S \in \mathbb{N}^+$ realisasi ($s = 1, 2, \dots, S$). Pada setiap realisasi ke-$s$, dibangkitkan matriks peubah acak Normal Baku $Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ dengan elemen $z^{(\ell, s)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$ untuk seluruh lapisan $\ell \in \{1, \dots, L\}$:
-\begin{equation*}
-    Z^{(\ell, s)} = \begin{bmatrix}
-        z_{1, 1}^{(\ell, s)} & z_{1, 2}^{(\ell, s)} & \dots & z_{1, n_\ell}^{(\ell, s)} \\
-        \vdots & \vdots & \ddots & \vdots \\
-        z_{n_{\ell-1}, 1}^{(\ell, s)} & z_{n_{\ell-1}, 2}^{(\ell, s)} & \dots & z_{n_{\ell-1}, n_\ell}^{(\ell, s)}
-    \end{bmatrix} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}.
-\end{equation*}
-Mengacu pada Persamaan~\eqref{eq:bab3_model_fwd} dengan fungsi aktivasi \textit{Sigmoid} pada lapisan keluaran ($\ell = L$), komputasi \textit{forward pass} ke-$s$ dengan $X_*^{(0, s)} = X_*$ dijalankan tanpa \textit{backward pass} sebagai berikut:
-\begin{align*}
-    W^{(\ell, s)} &= M^{(\ell)*} + \Sigma^{(\ell)*} \odot Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, && \ell = 1, \dots, L, \\
-    H^{(\ell, s)} &= X_*^{(\ell-1, s)} W^{(\ell, s)} + \mathbf{1}_{N_*} \mathbf{b}^{(\ell)*}, && \ell = 1, \dots, L - 1, \\
-    X_*^{(\ell, s)} &= f^{(\ell)}\!\left( H^{(\ell, s)} \right) \in \mathbb{R}^{N_* \times n_\ell}, && \ell = 1, \dots, L - 1, \\
-    H^{(L, s)} &= X_*^{(L-1, s)} W^{(L, s)} + \mathbf{1}_{N_*} \mathbf{b}^{(L)*}, \\
-    \hat{Y}_*^{(s)} &= f_{\mathrm{sig}}\!\left( H^{(L, s)} \right) \in (0, 1)^{N_* \times n_L}.
-\end{align*}
-Proses ini menghasilkan himpunan $S$ sampel prediksi $\left\{ \hat{Y}_*^{(1)}, \hat{Y}_*^{(2)}, \dots, \hat{Y}_*^{(S)} \right\}$ yang merepresentasikan sebaran empiris keluaran model akibat ketidakpastian bobot jaringan.
+Setelah pelatihan selesai dan himpunan parameter optimal $\Theta^*$ (mencakup $F^{(r)*}, \mathbf{b}_c^{(r)*}$ serta $M^{(\ell)*}, \Sigma^{(\ell)*}, \mathbf{b}^{(\ell)*}$) dibekukan, proses inferensi dijalankan pada gambar uji ternormalisasi $I_* \in [0, 1]^{H \times W \times 3}$ dengan $N_{\text{img}} = HW$ piksel. Karena seluruh parameter lapisan konvolusi 2D bersifat deterministik, komputasi ekstraksi fitur spasial pada Persamaan~\eqref{eq:bab3_cnn_fwd} cukup dievaluasi tepat satu kali untuk memperoleh matriks fitur uji $X_{\text{conv}, *} = V^{(L_{\text{conv}})} \in \mathbb{R}_{\ge 0}^{N_{\text{img}} \times C_{L_{\text{conv}}}}$.
 
-Untuk setiap data ke-$i$ ($i = 1, \dots, N_*$) dan komponen keluaran ke-$j$ ($j = 1, \dots, n_L$), dari $S$ realisasi $\left\{ \hat{y}_{i, j}^{(1)}, \dots, \hat{y}_{i, j}^{(S)} \right\}$ dihitung rata-rata sampel $\bar{\hat{y}}_{i, j}$ dan simpangan baku sampel $s_{\hat{y}, i, j}$:
+Selanjutnya, ketidakpastian prediksi dievaluasi hanya pada bagian DNN berbobot Normal melalui perambatan maju stokastik sebanyak $S \in \mathbb{N}^+$ realisasi ($s = 1, 2, \dots, S$). Pada setiap realisasi ke-$s$, dibangkitkan matriks peubah acak Normal Baku $Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ dengan elemen $z^{(\ell, s)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$ untuk seluruh lapisan $\ell \in \{1, \dots, L_{\text{DNN}}\}$.
+Mengacu pada Persamaan~\eqref{eq:bab3_model_fwd} dengan masukan tetap $X_*^{(0, s)} = X_{\text{conv}, *}$ ($n_0 = C_{L_{\text{conv}}}$), aktivasi \textit{ReLU} pada lapisan tersembunyi, dan aktivasi \textit{Sigmoid} pada lapisan keluaran ($\ell = L_{\text{DNN}}$, $n_{L_{\text{DNN}}} = 1$), komputasi perambatan maju ke-$s$ dijalankan tanpa perambatan balik:
+\begin{align*}
+    W^{(\ell, s)} &= M^{(\ell)*} + \Sigma^{(\ell)*} \odot Z^{(\ell, s)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, && \ell = 1, \dots, L_{\text{DNN}}, \\
+    H^{(\ell, s)} &= X_*^{(\ell-1, s)} W^{(\ell, s)} + \mathbf{1}_{N_{\text{img}}} \mathbf{b}^{(\ell)*}, && \ell = 1, \dots, L_{\text{DNN}} - 1, \\
+    X_*^{(\ell, s)} &= f_{\mathrm{ReLU}}\!\left( H^{(\ell, s)} \right) \in \mathbb{R}_{\ge 0}^{N_{\text{img}} \times n_\ell}, && \ell = 1, \dots, L_{\text{DNN}} - 1, \\
+    H^{(L_{\text{DNN}}, s)} &= X_*^{(L_{\text{DNN}}-1, s)} W^{(L_{\text{DNN}}, s)} + \mathbf{1}_{N_{\text{img}}} \mathbf{b}^{(L_{\text{DNN}})*}, \\
+    \hat{Y}_*^{(s)} &= f_{\mathrm{sig}}\!\left( H^{(L_{\text{DNN}}, s)} \right) \in (0, 1)^{N_{\text{img}} \times 1}.
+\end{align*}
+Proses ini menghasilkan himpunan $S$ realisasi prediksi $\left\{ \hat{Y}_*^{(1)}, \hat{Y}_*^{(2)}, \dots, \hat{Y}_*^{(S)} \right\}$ yang merepresentasikan sebaran empiris keluaran model akibat ketidakpastian bobot DNN.
+
+Untuk setiap piksel ke-$p$ ($p = 1, \dots, N_{\text{img}}$), dari $S$ realisasi $\left\{ \hat{y}_p^{(1)}, \dots, \hat{y}_p^{(S)} \right\}$ dihitung rata-rata sampel $\bar{\hat{y}}_p$ dan simpangan baku sampel $s_{\hat{y}, p}$:
 \begin{equation}
-    \bar{\hat{y}}_{i, j} = \frac{1}{S} \sum_{s=1}^S \hat{y}_{i, j}^{(s)}, \qquad
-    s_{\hat{y}, i, j} = \sqrt{\frac{1}{S - 1} \sum_{s=1}^S \left( \hat{y}_{i, j}^{(s)} - \bar{\hat{y}}_{i, j} \right)^2}. \label{eq:bab3_mean_std}
+    \bar{\hat{y}}_p = \frac{1}{S} \sum_{s=1}^S \hat{y}_p^{(s)}, \qquad
+    s_{\hat{y}, p} = \sqrt{\frac{1}{S - 1} \sum_{s=1}^S \left( \hat{y}_p^{(s)} - \bar{\hat{y}}_p \right)^2}. \label{eq:bab3_mean_std}
 \end{equation}
-Karena transformasi melewati fungsi aktivasi non-linier seperti \textit{Sigmoid} atau ReLU dapat membuat distribusi keluaran $\hat{y}_{i, j}^{(s)}$ tidak simetris, batas bawah dan batas atas \textbf{pita ketidakpastian} (\textit{uncertainty band}) dibentuk secara non-parametrik menggunakan \textbf{persentil empiris}. Misalkan $S$ nilai prediksi tersebut diurutkan dari terkecil hingga terbesar menjadi $u_1 \le u_2 \le \dots \le u_S$. Letak persentil ke-$q$ ($q \in [0, 100]$) ditentukan oleh $r = \frac{q}{100}(S + 1) = m + d$, dengan $m = \lfloor r \rfloor$ bagian bulat dan $d = r - m \in [0, 1)$ bagian desimal, sehingga nilai persentil $P_{q, i, j}$ dihitung melalui interpolasi linier:
+Karena transformasi melewati fungsi aktivasi non-linier dapat membuat distribusi keluaran $\hat{y}_p^{(s)}$ tidak simetris, batas bawah dan batas atas pita ketidakpastian dibentuk secara non-parametrik menggunakan persentil empiris. Misalkan $S$ nilai prediksi tersebut diurutkan dari terkecil hingga terbesar menjadi $u_1 \le u_2 \le \dots \le u_S$. Letak persentil ke-$q$ ($q \in [0, 100]$) ditentukan oleh $r = \frac{q}{100}(S + 1) = m + d$, dengan $m = \lfloor r \rfloor$ bagian bulat dan $d = r - m \in [0, 1)$ bagian desimal, sehingga nilai persentil $P_{q, p}$ dihitung melalui interpolasi linier:
 \begin{equation}
-    P_{q, i, j} = \begin{cases}
+    P_{q, p} = \begin{cases}
         u_1, & m < 1, \\
         u_m + d\,(u_{m+1} - u_m), & 1 \le m < S, \\
         u_S, & m \ge S.
     \end{cases} \label{eq:bab3_persentil}
 \end{equation}
-Berdasarkan Persamaan~\eqref{eq:bab3_persentil}, nilai tengah sebaran dinyatakan oleh median $P_{50, i, j}$, sedangkan pita ketidakpastian tingkat kepercayaan $(1 - \alpha) \times 100\%$ ($\alpha \in (0, 1)$) dibentuk oleh interval $\left[ P_{100\alpha/2,\; i, j},\; P_{100(1 - \alpha/2),\; i, j} \right]$. Kestabilan jumlah sampel $S$ dapat dipantau dengan mengevaluasi perubahan batas bawah dan batas atas persentil tersebut secara kumulatif seiring pertambahan realisasi $s = 1, \dots, S$.
+Berdasarkan Persamaan~\eqref{eq:bab3_persentil}, nilai tengah sebaran dinyatakan oleh median $P_{50, p}$, sedangkan pita ketidakpastian tingkat kepercayaan $(1 - \alpha) \times 100\%$ ($\alpha \in (0, 1)$) dibentuk oleh interval $\left[ P_{100\alpha/2,\; p},\; P_{100(1 - \alpha/2),\; p} \right]$. Kestabilan banyaknya sampel $S$ dapat dipantau dengan mengevaluasi perubahan batas bawah dan batas atas persentil tersebut seiring pertambahan realisasi maupun iterasi pelatihan.
 
 % -------------------------------------------------------------------------
 \subsection{Aturan Keputusan Kelas dan Rekonstruksi Peta Segmentasi}
 \label{subsec:keputusan_kelas}
 
-Untuk tugas segmentasi gambar biner ($n_L = 1$) dengan matriks fitur $X_* \in [0, 1]^{N_{\text{img}} \times D}$, statistik rata-rata sampel dari Persamaan~\eqref{eq:bab3_mean_std} menghasilkan nilai prediksi rata-rata $\bar{\hat{y}}_p \in (0, 1)$ pada setiap piksel ke-$p$ ($p = 1, \dots, N_{\text{img}}$). Keputusan kelas segmentasi biner $\hat{c}_p \in \{0, 1\}$ ditetapkan menggunakan ambang batas keputusan $\gamma \in (0, 1)$ (umumnya $\gamma = 0{,}5$):
+Statistik rata-rata sampel dari Persamaan~\eqref{eq:bab3_mean_std} menghasilkan nilai prediksi rata-rata $\bar{\hat{y}}_p \in (0, 1)$ pada setiap piksel ke-$p$ ($p = 1, \dots, N_{\text{img}}$). Keputusan kelas segmentasi biner $\hat{c}_p \in \{0, 1\}$ ditetapkan menggunakan ambang batas keputusan $\gamma \in (0, 1)$ (umumnya $\gamma = 0{,}5$):
 \begin{equation}
     \hat{c}_p = \begin{cases}
         1, & \bar{\hat{y}}_p \ge \gamma, \\
         0, & \bar{\hat{y}}_p < \gamma,
     \end{cases} \label{eq:bab3_decision_rule}
 \end{equation}
-dengan $\hat{c}_p = 1$ menyatakan piksel diklasifikasikan sebagai \textit{Object/Foreground} dan $\hat{c}_p = 0$ sebagai \textit{Background}. Dengan mengembalikan indeks linier $p$ ke koordinat spasial $(u, v) \in \{1, \dots, H\} \times \{1, \dots, W\}$, dibentuk peta segmentasi biner dua dimensi $\hat{C} \in \{0, 1\}^{H \times W}$ dengan entri $\hat{C}_{u,v} = \hat{c}_p$ berdasarkan Persamaan~\eqref{eq:bab3_decision_rule}, serta peta ketidakpastian lokal $U \in \mathbb{R}_{\ge 0}^{H \times W}$ menggunakan simpangan baku sampel $U_{u,v} = s_{\hat{y}, p}$ pada Persamaan~\eqref{eq:bab3_mean_std}.
+dengan $\hat{c}_p = 1$ menyatakan piksel diklasifikasikan sebagai objek dan $\hat{c}_p = 0$ sebagai latar belakang. Dengan mengembalikan indeks linier $p = (u - 1)W + v$ ke koordinat spasial $(u, v) \in \{1, \dots, H\} \times \{1, \dots, W\}$, dibentuk peta segmentasi biner dua dimensi $\hat{C} \in \{0, 1\}^{H \times W}$ dengan entri $\hat{C}_{u, v} = \hat{c}_p$ berdasarkan Persamaan~\eqref{eq:bab3_decision_rule}, serta peta ketidakpastian lokal $U \in \mathbb{R}_{\ge 0}^{H \times W}$ menggunakan simpangan baku sampel $U_{u, v} = s_{\hat{y}, p}$ pada Persamaan~\eqref{eq:bab3_mean_std}. Keseluruhan alur prediksi gambar uji berbasis $S$ realisasi sampel $Z^{(\ell, s)}$, pembentukan pita ketidakpastian, keputusan kelas, hingga perhitungan metrik evaluasi disajikan pada Gambar~\ref{fig:flowchart_prediksi}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_flowchart_prediksi.pdf}
+    \caption{Diagram alir prosedur prediksi berbasis $S$ sampel $Z^{(\ell, s)}$, estimasi ketidakpastian, rekonstruksi peta segmentasi, dan evaluasi metrik.}
+    \label{fig:flowchart_prediksi}
+\end{figure}
 
 % -------------------------------------------------------------------------
-\subsection{Penyederhanaan Komputasi melalui Partisi Warna Unik}
-\label{subsec:unique_rgb}
+\subsection{Evaluasi Segmentasi dan Metrik Ketidakpastian Prediksi}
+\label{subsec:evaluasi_ketidakpastian}
 
-Karena masukan model hanya bergantung pada vektor warna RGB diskrit $\mathbf{x}_p \in \{0/255, \dots, 255/255\}^3$, pemetaan jaringan bersifat invarian terhadap posisi spasial $(u, v)$. Artinya, dua piksel $p$ dan $q$ dengan intensitas RGB identik ($\mathbf{x}_p = \mathbf{x}_q$) selalu menghasilkan nilai keluaran yang identik pula pada setiap realisasi $Z^{(\ell, s)}$ ($\hat{y}_p^{(s)} = \hat{y}_q^{(s)}$).
+Kualitas peta segmentasi biner hasil prediksi $\hat{c}_p \in \{0, 1\}$ pada Persamaan~\eqref{eq:bab3_decision_rule} terhadap target biner sebenarnya $y_p \in \{0, 1\}$ dievaluasi menggunakan metrik segmentasi berbasis matriks kebingungan pada Subbab~\ref{sec:metrik_segmentasi}, yakni $\mathrm{TC\text{-}BG}$, $\mathrm{TC\text{-}FG}$, $\mathrm{Accuracy}$, $\mathrm{Dice\text{-}FG}$, $\mathrm{Precision\text{-}FG}$, dan $\mathrm{Recall\text{-}FG}$.
 
-Memanfaatkan sifat tersebut, setiap nilai warna 8-bit $(R, G, B) \in \{0, \dots, 255\}^3$ dikodekan melalui fungsi injektif menjadi kunci integer 24-bit unik:
-\begin{equation}
-    \kappa(R, G, B) = 2^{16} R + 2^8 G + B \in \{0, 1, \dots, 2^{24} - 1\}. \label{eq:bab3_rgb_key}
-\end{equation}
-Apabila sekumpulan gambar uji memuat $N_{\text{total}}$ piksel secara keseluruhan dan $\mathcal{U} = \{\kappa(R_p, G_p, B_p)\}_{p=1}^{N_{\text{total}}}$ menyatakan himpunan kunci warna uniknya, maka berlaku $|\mathcal{U}| \le \min\!\left(N_{\text{total}}, 2^{24}\right)$. Melalui pengkodean pada Persamaan~\eqref{eq:bab3_rgb_key}, evaluasi $S$ realisasi \textit{forward pass} sampel $Z^{(\ell, s)}$ cukup dijalankan tepat satu kali terhadap matriks fitur unik berukuran $|\mathcal{U}| \times 3$ yang berkorespondensi dengan $\mathcal{U}$, lalu hasil rata-rata $\bar{\hat{y}}$, simpangan baku $s_{\hat{y}}$, dan keputusan kelasnya dipetakan kembali ke setiap piksel gambar secara eksak. Pendekatan ini mereduksi beban komputasi dengan faktor $|\mathcal{U}| / N_{\text{total}}$ tanpa menimbulkan galat aproksimasi apa pun.
-
-% =========================================================================
-% III.5 METRIK EVALUASI MODEL
-% =========================================================================
-\section{Metrik Evaluasi Model}
-\label{sec:metrik_evaluasi}
-
-% -------------------------------------------------------------------------
-\subsection{Metrik Evaluasi Prediksi Kontinu dan Pita Ketidakpastian}
-\label{subsec:metrik_kontinu}
-
-Untuk pengujian keluaran skalar kontinu ($n_L = 1$), kinerja prediksi titik $\bar{\hat{y}}_i$ pada Persamaan~\eqref{eq:bab3_mean_std} terhadap target sebenarnya $y_i$ dievaluasi menggunakan \textit{Root Mean Squared Error} (RMSE), \textit{Mean Absolute Error} (MAE), koefisien determinasi ($R^2$), serta akurasi berbasis \textit{Weighted Absolute Percentage Error} (WAPE):
+Selain ketepatan klasifikasi biner, karakteristik ketidakpastian model pada suatu gambar uji diukur dari sebaran $S$ realisasi prediksi piksel. Berdasarkan batas atas dan batas bawah pita ketidakpastian persentil tingkat kepercayaan $(1 - \alpha) \times 100\%$ ($\alpha \in (0, 1)$) pada Persamaan~\eqref{eq:bab3_persentil}, lebar pita ketidakpastian pada piksel ke-$p$ didefinisikan sebagai $\Delta_{1-\alpha, p} = P_{100(1-\alpha/2),\; p} - P_{100\alpha/2,\; p}$. Bersama simpangan baku sampel pada Persamaan~\eqref{eq:bab3_mean_std}, dihitung rata-rata lebar pita ketidakpastian $\bar{\Delta}_{1-\alpha}$ dan rata-rata simpangan baku prediksi per piksel $\bar{s}_{\hat{y}}$ pada gambar uji tersebut:
 \begin{align*}
-    \mathrm{RMSE} &= \sqrt{\frac{1}{N_*} \sum_{i=1}^{N_*} \left( y_i - \bar{\hat{y}}_i \right)^2}, &
-    \mathrm{MAE} &= \frac{1}{N_*} \sum_{i=1}^{N_*} \left| y_i - \bar{\hat{y}}_i \right|, \\
-    R^2 &= 1 - \frac{\sum_{i=1}^{N_*} \left( y_i - \bar{\hat{y}}_i \right)^2}{\sum_{i=1}^{N_*} \left( y_i - \bar{y} \right)^2}, \\
-    \mathrm{Akurasi}_{1-\mathrm{WAPE}} &= \left( 1 - \frac{\sum_{i=1}^{N_*} \left| y_i - \bar{\hat{y}}_i \right|}{\sum_{i=1}^{N_*} |y_i|} \right) \times 100\%,
+    \bar{\Delta}_{1-\alpha} &= \frac{1}{N_{\text{img}}} \sum_{p=1}^{N_{\text{img}}} \Delta_{1-\alpha, p} = \frac{1}{N_{\text{img}}} \sum_{p=1}^{N_{\text{img}}} \left( P_{100(1-\alpha/2),\; p} - P_{100\alpha/2,\; p} \right), \\
+    \bar{s}_{\hat{y}} &= \frac{1}{N_{\text{img}}} \sum_{p=1}^{N_{\text{img}}} s_{\hat{y}, p}.
 \end{align*}
-dengan $\bar{y} = \frac{1}{N_*}\sum_{i=1}^{N_*} y_i$. Penggunaan formulasi $1 - \mathrm{WAPE}$ menghindari pembagian dengan nol apabila terdapat nilai target $y_i \approx 0$. Sementara itu, kualitas pita ketidakpastian tingkat kepercayaan $(1 - \alpha) \times 100\%$ dari Persamaan~\eqref{eq:bab3_persentil} diukur melalui rata-rata lebar pita dan cakupan empiris (\textit{empirical coverage}):
-\begin{align*}
-    \overline{\mathrm{Lebar}}_{1-\alpha} &= \frac{1}{N_*} \sum_{i=1}^{N_*} \left( P_{100(1-\alpha/2),\; i} - P_{100\alpha/2,\; i} \right), \\
-    \mathrm{Cakupan}_{1-\alpha} &= \frac{1}{N_*} \sum_{i=1}^{N_*} \mathbb{I}\!\left( P_{100\alpha/2,\; i} \le y_i \le P_{100(1-\alpha/2),\; i} \right) \times 100\%,
-\end{align*}
-di mana $\mathbb{I}(\cdot)$ bernilai $1$ jika kondisi terpenuhi dan $0$ jika tidak. Model yang terkalibrasi baik menghasilkan $\mathrm{Cakupan}_{1-\alpha}$ mendekati $(1 - \alpha) \times 100\%$ dengan lebar pita yang proporsional terhadap keraguan prediksi.
-
-% -------------------------------------------------------------------------
-\subsection{Metrik Evaluasi Segmentasi Gambar}
-\label{subsec:metrik_segmentasi}
-
-Untuk tugas segmentasi gambar biner, hasil prediksi piksel $\hat{c}_p \in \{0, 1\}$ pada Persamaan~\eqref{eq:bab3_decision_rule} dibandingkan terhadap target biner sebenarnya $y_p \in \{0, 1\}$ pada suatu gambar uji guna menyusun empat cacah matriks kebingungan:
-\begin{align*}
-    \mathrm{TP} &= \sum_{p=1}^{N_{\text{img}}} \mathbb{I}(y_p = 1 \wedge \hat{c}_p = 1), &
-    \mathrm{TN} &= \sum_{p=1}^{N_{\text{img}}} \mathbb{I}(y_p = 0 \wedge \hat{c}_p = 0), \\
-    \mathrm{FP} &= \sum_{p=1}^{N_{\text{img}}} \mathbb{I}(y_p = 0 \wedge \hat{c}_p = 1), &
-    \mathrm{FN} &= \sum_{p=1}^{N_{\text{img}}} \mathbb{I}(y_p = 1 \wedge \hat{c}_p = 0),
-\end{align*}
-yang berturut-turut menyatakan cacah piksel \textit{True Positive}, \textit{True Negative}, \textit{False Positive}, dan \textit{False Negative}.
-
-Mengacu pada evaluasi klasifikasi piksel dalam \cite{salinas2011using}, kesesuaian spasial tiap kelas diukur memakai \textit{Tanimoto Coefficient} (TC) atau \textit{Intersection over Union} (IoU) untuk kelas \textit{Background} ($\mathrm{TC\text{-}BG}$) dan kelas \textit{Object/Foreground} ($\mathrm{TC\text{-}FG}$):
-\begin{equation}
-    \mathrm{TC\text{-}BG} = \frac{\mathrm{TN}}{\mathrm{TN} + \mathrm{FP} + \mathrm{FN}}, \qquad
-    \mathrm{TC\text{-}FG} = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP} + \mathrm{FN}}. \label{eq:bab3_metrik_tc}
-\end{equation}
-Sebagai pelengkap, kualitas prediksi pada tingkat piksel juga diukur melalui akurasi keseluruhan ($\mathrm{Accuracy}$), koefisien kesamaan $\mathrm{Dice\text{-}FG}$, presisi ($\mathrm{Precision\text{-}FG}$), dan \textit{recall} ($\mathrm{Recall\text{-}FG}$):
-\begin{align*}
-    \mathrm{Accuracy} &= \frac{\mathrm{TP} + \mathrm{TN}}{\mathrm{TP} + \mathrm{TN} + \mathrm{FP} + \mathrm{FN}}, &
-    \mathrm{Dice\text{-}FG} &= \frac{2\,\mathrm{TP}}{2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN}}, \\
-    \mathrm{Precision\text{-}FG} &= \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP}}, &
-    \mathrm{Recall\text{-}FG} &= \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FN}}.
-\end{align*}
-Secara aljabar, $\mathrm{Dice\text{-}FG}$ berhubungan monotonik dengan $\mathrm{TC\text{-}FG}$ pada Persamaan~\eqref{eq:bab3_metrik_tc} melalui identitas $\mathrm{Dice\text{-}FG} = \frac{2\,\mathrm{TC\text{-}FG}}{1 + \mathrm{TC\text{-}FG}}$. Berbeda dengan $\mathrm{Accuracy}$ yang dapat tampak tinggi apabila kelas \textit{Background} sangat dominan ($\mathrm{TN} \gg \mathrm{TP}$), kombinasi $\mathrm{TC\text{-}FG}$, $\mathrm{Dice\text{-}FG}$, $\mathrm{Precision\text{-}FG}$, dan $\mathrm{Recall\text{-}FG}$ secara langsung memisahkan kesalahan akibat kelebihan prediksi objek (\textit{over-segmentation}, $\mathrm{FP}$ besar) dari kesalahan akibat kegagalan mendeteksi objek (\textit{under-segmentation}, $\mathrm{FN}$ besar).
+Nilai $\bar{\Delta}_{1-\alpha}$ dan $\bar{s}_{\hat{y}}$ mengkuantifikasi seberapa besar keraguan rata-rata model serta memungkinkan identifikasi wilayah piksel yang memiliki ketidakpastian tinggi, khususnya di sekitar batas tepi objek atau area ambigu.

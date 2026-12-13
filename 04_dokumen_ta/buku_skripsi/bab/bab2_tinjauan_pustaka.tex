@@ -1,77 +1,140 @@
-\chapter{Landasan Teori}
+\chapter{Teori \textit{Deep Neural Network} dan Konvolusi 2D}
 \label{chap:landasan_teori}
 
-Bab ini memaparkan landasan teori matematis yang mendasari konstruksi dan pelatihan model \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal. Pembahasan diawali dengan tinjauan distribusi Normal univariat dan multivariat beserta sifat transformasinya, dilanjutkan dengan konsep dasar arsitektur DNN, fungsi aktivasi, fungsi objektif \textit{Mean Squared Error} (MSE), serta algoritma \textit{Gradient Descent}, dan diakhiri dengan konsep \textit{reparameterization trick} untuk memodelkan bobot berdistribusi Normal.
+Bab ini memaparkan landasan teori matematis yang mendasari konstruksi dan pelatihan model \textit{Deep Neural Network} (DNN) dengan bobot berdistribusi Normal yang dilengkapi ekstraktor fitur berbasis lapisan konvolusi 2D. Pembahasan diawali dengan tinjauan distribusi Normal beserta sifat transformasi liniernya, dilanjutkan dengan operasi konvolusi 2D sebagai ekstraktor fitur spasial, konsep dasar arsitektur DNN beserta fungsi aktivasi, fungsi objektif \textit{Weighted Mean Squared Error} (Weighted MSE), dan algoritma \textit{Gradient Descent}, serta diakhiri dengan parameterisasi ulang untuk memodelkan bobot berdistribusi Normal dan metrik evaluasi segmentasi gambar.
+
+Sebagai konvensi penulisan pada seluruh naskah ini, huruf kapital (seperti $X$, $W$, $M$, $\Sigma$, $Z$, $H$, $P$, $F$, $U$, $V$, $Y$) digunakan untuk menyatakan matriks atau tensor pada representasi gambar dan peta fitur (\textit{feature map}), huruf kecil bercetak tebal (seperti $\mathbf{b}$, $\mathbf{w}$, $\mathbf{f}$, $\mathbf{1}_N$) digunakan untuk menyatakan vektor, sedangkan huruf kecil tidak tebal menyatakan skalar. Pengecualian yang dibedakan berdasarkan konteks meliputi simbol peubah acak skalar pada Subbab~\ref{sec:distribusi_normal} (seperti $X$ dan $Z$) serta simbol konstanta dimensi atau banyaknya elemen/lapisan (seperti $H$, $W$, $N$, $C$, $L_{\text{conv}}$, $L_{\text{DNN}}$, $M$, $S$, $T$) sebagaimana dirangkum pada Daftar Notasi.
 
 % =========================================================================
-% II.1 DISTRIBUSI NORMAL UNIVARIAT DAN MULTIVARIAT
+% II.1 DISTRIBUSI NORMAL
 % =========================================================================
-\section{Distribusi Normal Univariat dan Multivariat}
+\section{Distribusi Normal}
 \label{sec:distribusi_normal}
 
-Distribusi Normal berperan sebagai fondasi probabilistik dalam memodelkan parameter bobot acak pada jaringan saraf tiruan serta membangkitkan peubah acak baku dalam proses \textit{reparameterization trick}.
+Distribusi Normal berperan sebagai fondasi probabilistik dalam memodelkan parameter bobot acak pada jaringan saraf tiruan serta membangkitkan peubah acak baku dalam proses parameterisasi ulang \cite{hogg2019introduction}.
 
-\begin{definisi}[Distribusi Normal Univariat]
+\begin{definisi}[Distribusi Normal]
 \label{def:normal_univariat}
 Peubah acak kontinu $X \in \mathbb{R}$ dikatakan berdistribusi Normal dengan rata-rata $\mu \in \mathbb{R}$ dan variansi $\sigma^2 > 0$, ditulis $X \sim \mathcal{N}(\mu, \sigma^2)$, apabila fungsi kepadatan peluangnya (\textit{probability density function}, PDF) adalah:
 \begin{equation*}
     p(x) = \frac{1}{\sqrt{2\pi}\,\sigma} \exp\!\left( -\frac{(x - \mu)^2}{2\sigma^2} \right), \qquad x \in \mathbb{R}.
 \end{equation*}
-Untuk kasus $\mu = 0$ dan $\sigma^2 = 1$, peubah acak $Z \sim \mathcal{N}(0, 1)$ disebut berdistribusi \textit{Normal Baku}, dengan hubungan transformasi linier:
-\begin{equation*}
-    Z = \frac{X - \mu}{\sigma} \sim \mathcal{N}(0, 1) \quad \Longleftrightarrow \quad X = \mu + \sigma Z \sim \mathcal{N}(\mu, \sigma^2).
-\end{equation*}
+Untuk kasus $\mu = 0$ dan $\sigma = 1$, peubah acak $Z \sim \mathcal{N}(0, 1)$ disebut berdistribusi \textit{Normal Baku}.
 \end{definisi}
 
-\begin{definisi}[Distribusi Normal Multivariat]
-\label{def:normal_multivariat}
-Vektor acak $\mathbf{X} = [X_1, X_2, \dots, X_d]^T \in \mathbb{R}^d$ dikatakan berdistribusi Normal Multivariat dengan vektor rata-rata $\boldsymbol{\mu} \in \mathbb{R}^d$ dan matriks kovariansi simetris definit positif $\mathbf{\Omega} \in \mathbb{R}^{d \times d}$, ditulis $\mathbf{X} \sim \mathcal{N}(\boldsymbol{\mu}, \mathbf{\Omega})$, apabila fungsi kepadatan peluang gabungannya adalah:
-\begin{equation*}
-    p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} |\mathbf{\Omega}|^{1/2}} \exp\!\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^T \mathbf{\Omega}^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right), \qquad \mathbf{x} \in \mathbb{R}^d,
-\end{equation*}
-di mana $|\mathbf{\Omega}| = \det(\mathbf{\Omega}) > 0$. Apabila $\boldsymbol{\mu} = \mathbf{0}$ dan $\mathbf{\Omega} = I_d$ (matriks identitas berukuran $d \times d$), vektor $\mathbf{Z} \sim \mathcal{N}(\mathbf{0}, I_d)$ disebut berdistribusi \textit{Normal Multivariat Baku} dengan komponen $Z_1, \dots, Z_d \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$.
-\end{definisi}
-
-\begin{teorema}[Transformasi Afin dan Kasus Kovariansi Diagonal]
+\begin{teorema}[Transformasi Linier Peubah Acak Normal]
 \label{thm:mvn_afin_diag}
-Misalkan $\mathbf{Z} \sim \mathcal{N}(\mathbf{0}, I_d)$ adalah vektor Normal Multivariat Baku dan $\boldsymbol{\mu} \in \mathbb{R}^d$.
+Sifat transformasi linier pada peubah acak berdistribusi Normal Baku memenuhi dua bentuk berikut:
 \begin{enumerate}
-    \item Jika $A \in \mathbb{R}^{d \times d}$ merupakan matriks tak-singular, maka vektor acak $\mathbf{X} = \boldsymbol{\mu} + A\mathbf{Z}$ berdistribusi Normal Multivariat:
+    \item \textbf{Kasus skalar}: Jika $Z \sim \mathcal{N}(0, 1)$, $\mu \in \mathbb{R}$, dan $\sigma \in \mathbb{R} \setminus \{0\}$, maka:
     \begin{equation*}
-        \mathbf{X} = \boldsymbol{\mu} + A\mathbf{Z} \sim \mathcal{N}\!\left(\boldsymbol{\mu},\; A A^T\right).
+        X = \mu + \sigma Z \sim \mathcal{N}(\mu, \sigma^2).
     \end{equation*}
-    \item Khususnya, apabila matriks kovariansi berbentuk matriks diagonal $D = \mathrm{diag}(\sigma_1^2, \sigma_2^2, \dots, \sigma_d^2)$ dengan $\sigma_k > 0$, maka komponen $X_1, \dots, X_d$ saling bebas stokastik dengan $X_k \sim \mathcal{N}(\mu_k, \sigma_k^2)$, dan pemilihan $A = D^{1/2} = \mathrm{diag}(\sigma_1, \dots, \sigma_d)$ memberikan:
+    Karena distribusi Normal Baku bersifat simetris terhadap nol ($-Z \stackrel{d}{=} Z$), hubungan distribusi tersebut tetap sah baik untuk $\sigma > 0$ maupun $\sigma < 0$.
+    \item \textbf{Kasus komponen saling bebas}: Misalkan $Z_1, \dots, Z_d \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$ disusun ke dalam vektor $\mathbf{Z} \in \mathbb{R}^d$, sedangkan vektor rata-rata $\boldsymbol{\mu} \in \mathbb{R}^d$ dan vektor skala $\boldsymbol{\sigma} \in \mathbb{R}^d$ memiliki komponen $\mu_k$ serta $\sigma_k \neq 0$. Maka vektor acak:
     \begin{equation*}
-        \mathbf{X} = \boldsymbol{\mu} + D^{1/2}\mathbf{Z} = \boldsymbol{\mu} + \boldsymbol{\sigma} \odot \mathbf{Z} \sim \mathcal{N}(\boldsymbol{\mu}, D),
+        \mathbf{X} = \boldsymbol{\mu} + \boldsymbol{\sigma} \odot \mathbf{Z}
     \end{equation*}
-    dengan $\boldsymbol{\sigma} = [\sigma_1, \sigma_2, \dots, \sigma_d]^T \in \mathbb{R}^d$.
+    memiliki komponen-komponen yang saling bebas stokastik dengan $X_k \sim \mathcal{N}(\mu_k, \sigma_k^2)$ untuk setiap $k = 1, \dots, d$, di mana $\odot$ menyatakan perkalian elemen-demi-elemen (\textit{element-wise}).
 \end{enumerate}
 \end{teorema}
 
 % =========================================================================
-% II.2 DEEP NEURAL NETWORK (DNN)
+% II.2 KONVOLUSI 2D SEBAGAI EKSTRAKTOR FITUR SPASIAL
+% =========================================================================
+\section{Konvolusi 2D sebagai Ekstraktor Fitur Spasial}
+\label{sec:cnn_ekstraktor}
+
+Dalam \cite{goodfellow2016deep} dan \cite{zhang2023dive}, operasi konvolusi dua dimensi (konvolusi 2D) dipaparkan sebagai komponen dasar \textit{Convolutional Neural Network} (CNN) untuk memproses data berstruktur kisi (\textit{grid}) dua dimensi seperti gambar. Berbeda dengan jaringan terhubung penuh (\textit{fully connected}) yang memperlakukan setiap piksel masukan secara terpisah, lapisan konvolusi 2D mengekstrak fitur spasial lokal dengan menggeser potongan lokal (\textit{patch}) berukuran $k \times k$ ke seluruh posisi spasial gambar menggunakan bobot filter yang berbagi parameter (\textit{parameter sharing}).
+
+\begin{definisi}[Operasi Konvolusi 2D Multi-Kanal]
+\label{def:conv2d_multikanal}
+Misalkan $A \in \mathbb{R}^{H \times W \times C_{\text{in}}}$ menyatakan tensor masukan dua dimensi berukuran $H \times W$ dengan $C_{\text{in}}$ kanal yang telah diberi penambahan elemen nol di tepi (\textit{zero-padding}) menjadi $\tilde{A} \in \mathbb{R}^{\tilde{H} \times \tilde{W} \times C_{\text{in}}}$ berelemen $\tilde{a}_{u, v, d}$, di mana $p_{\text{atas}}, p_{\text{bawah}}, p_{\text{kiri}}, p_{\text{kanan}} \in \mathbb{Z}_{\ge 0}$ masing-masing menyatakan banyaknya baris atau kolom nol pada sisi atas, bawah, kiri, dan kanan sehingga $\tilde{H} = H + p_{\text{atas}} + p_{\text{bawah}}$ dan $\tilde{W} = W + p_{\text{kiri}} + p_{\text{kanan}}$. Untuk langkah pergeseran $s = 1$, ukuran spasial keluaran memenuhi $H_{\text{out}} = \tilde{H} - k + 1$ dan $W_{\text{out}} = \tilde{W} - k + 1$ dengan total posisi keluaran sebanyak $N_{\text{out}} = H_{\text{out}} W_{\text{out}}$.
+
+Pada setiap posisi spasial keluaran $(u, v) \in \{1, \dots, H_{\text{out}}\} \times \{1, \dots, W_{\text{out}}\}$ dan kanal masukan $d \in \{1, \dots, C_{\text{in}}\}$, diambil potongan lokal berukuran $k \times k$ dari $\tilde{A}$:
+\begin{equation*}
+    \mathrm{Patch}_{u, v}^{(d)} = \begin{bmatrix}
+        \tilde{a}_{u, v, d} & \tilde{a}_{u, v+1, d} & \dots & \tilde{a}_{u, v+k-1, d} \\
+        \tilde{a}_{u+1, v, d} & \tilde{a}_{u+1, v+1, d} & \dots & \tilde{a}_{u+1, v+k-1, d} \\
+        \vdots & \vdots & \ddots & \vdots \\
+        \tilde{a}_{u+k-1, v, d} & \tilde{a}_{u+k-1, v+1, d} & \dots & \tilde{a}_{u+k-1, v+k-1, d}
+    \end{bmatrix} \in \mathbb{R}^{k \times k}.
+\end{equation*}
+Setiap $\mathrm{Patch}_{u, v}^{(d)}$ diratakan baris-demi-baris menjadi vektor baris $\mathbf{p}_{u, v}^{(d)} \in \mathbb{R}^{1 \times k^2}$, lalu seluruh $C_{\text{in}}$ kanal digabungkan secara berurutan menjadi satu vektor baris potongan lokal:
+\begin{equation*}
+    \mathbf{p}_{u, v} = \Big[\,
+        \underbrace{\mathbf{p}_{u, v}^{(1)}}_{k^2\text{ elemen}},\;\;
+        \underbrace{\mathbf{p}_{u, v}^{(2)}}_{k^2\text{ elemen}},\;\;
+        \dots,\;\;
+        \underbrace{\mathbf{p}_{u, v}^{(C_{\text{in}})}}_{k^2\text{ elemen}}
+    \,\Big] \in \mathbb{R}^{1 \times (k^2 C_{\text{in}})}.
+\end{equation*}
+Dengan menyusun seluruh $N_{\text{out}} = H_{\text{out}} W_{\text{out}}$ vektor baris tersebut secara berurutan baris-demi-baris, terbentuk matriks potongan lokal $P$:
+\begin{equation*}
+    P = \begin{bmatrix}
+        \mathbf{p}_{1, 1} \\
+        \mathbf{p}_{1, 2} \\
+        \vdots \\
+        \mathbf{p}_{H_{\text{out}}, W_{\text{out}}}
+    \end{bmatrix} \in \mathbb{R}^{N_{\text{out}} \times (k^2 C_{\text{in}})}.
+\end{equation*}
+Sementara itu, setiap filter ke-$m$ ($m \in \{1, \dots, C_{\text{out}}\}$) berukuran $k \times k \times C_{\text{in}}$ diratakan dengan urutan kanal dan baris yang sama menjadi vektor kolom $\mathbf{f}_m \in \mathbb{R}^{(k^2 C_{\text{in}}) \times 1}$ sehingga membentuk matriks bobot filter $F = [\mathbf{f}_1, \dots, \mathbf{f}_{C_{\text{out}}}] \in \mathbb{R}^{(k^2 C_{\text{in}}) \times C_{\text{out}}}$, disertai vektor baris bias $\mathbf{b}_c \in \mathbb{R}^{1 \times C_{\text{out}}}$. Matriks peta fitur pra-aktivasi (\textit{pre-activation}) $U \in \mathbb{R}^{N_{\text{out}} \times C_{\text{out}}}$ dirumuskan sebagai:
+\begin{equation}
+    \underbrace{P}_{N_{\text{out}} \times (k^2 C_{\text{in}})} \,
+    \underbrace{F}_{(k^2 C_{\text{in}}) \times C_{\text{out}}} +
+    \underbrace{\mathbf{1}_{N_{\text{out}}} \mathbf{b}_c}_{N_{\text{out}} \times C_{\text{out}}} =
+    \underbrace{U}_{N_{\text{out}} \times C_{\text{out}}}, \label{eq:bab2_conv2d}
+\end{equation}
+di mana $\mathbf{1}_{N_{\text{out}}} = [1, 1, \dots, 1]^T \in \mathbb{R}^{N_{\text{out}} \times 1}$ menyatakan vektor kolom bernilai satu. Formulasi perataan matriks ini mengikuti pendekatan \textit{unrolling} konvolusi pada \cite{chellapilla2006high}.
+\end{definisi}
+
+Berdasarkan hubungan dimensi sebelum dan sesudah konvolusi pada Definisi~\ref{def:conv2d_multikanal} dengan langkah pergeseran $s = 1$, ukuran spasial keluaran memenuhi:
+\begin{equation*}
+    H_{\text{out}} = H + p_{\text{atas}} + p_{\text{bawah}} - k + 1, \qquad
+    W_{\text{out}} = W + p_{\text{kiri}} + p_{\text{kanan}} - k + 1.
+\end{equation*}
+Untuk tugas segmentasi berbasis piksel yang menuntut korespondensi satu-ke-satu antara posisi keluaran dan piksel masukan ($H_{\text{out}} = H$ dan $W_{\text{out}} = W$), total \textit{zero-padding} pada masing-masing sumbu harus memenuhi $p_{\text{atas}} + p_{\text{bawah}} = k - 1$ dan $p_{\text{kiri}} + p_{\text{kanan}} = k - 1$. Apabila ukuran kernel $k$ bernilai ganjil, digunakan \textit{symmetric zero-padding} dengan $p_{\text{atas}} = p_{\text{bawah}} = p_{\text{kiri}} = p_{\text{kanan}} = \frac{k - 1}{2}$, sedangkan apabila $k$ bernilai genap, digunakan \textit{asymmetric zero-padding} sehingga banyaknya \textit{padding} di sisi berlawanan berselisih satu.
+
+Setelah operasi konvolusi pada Persamaan~\eqref{eq:bab2_conv2d}, matriks pra-aktivasi $U$ dilewatkan melalui fungsi aktivasi non-linier, khususnya \textit{Rectified Linear Unit} (ReLU), secara elemen-demi-elemen untuk menghasilkan matriks fitur pasca-aktivasi $V = f_{\mathrm{ReLU}}(U) \in \mathbb{R}_{\ge 0}^{N_{\text{out}} \times C_{\text{out}}}$. Apabila diteruskan ke lapisan konvolusi berikutnya, matriks $V$ ditata ulang (\textit{reshape}) menjadi tensor peta fitur dua dimensi $A_{\text{out}} \in \mathbb{R}_{\ge 0}^{H_{\text{out}} \times W_{\text{out}} \times C_{\text{out}}}$. Alur penambahan \textit{zero-padding} penjaga resolusi, pembentukan matriks potongan lokal $P$, transformasi linier dengan $F$, hingga penataan ulang menjadi peta fitur keluaran diilustrasikan pada Gambar~\ref{fig:conv2d_padding}. Ketika beberapa lapisan konvolusi bertumpuk secara berurutan tanpa operasi \textit{pooling} atau \textit{downsampling}, resolusi spasial $H \times W$ tetap dipertahankan di setiap lapisan sementara jangkauan piksel tetangga yang memengaruhi satu posisi keluaran (\textit{receptive field}) semakin meluas seiring bertambahnya kedalaman lapisan maupun ukuran kernel \cite{goodfellow2016deep}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig_conv2d_padding.pdf}
+    \caption{Ilustrasi umum tumpukan $L_{\text{conv}}$ lapisan konvolusi 2D dengan ukuran kernel $k_r \times k_r$ dan $C_r$ filter per lapisan, disertai \textit{zero-padding} penjaga resolusi ($H_{\text{out}} = H$, $W_{\text{out}} = W$), pembentukan matriks potongan lokal $P^{(r)}$, aktivasi \textit{ReLU}, dan penataan ulang ke kisi dua dimensi $A^{(r)}$.}
+    \label{fig:conv2d_padding}
+\end{figure}
+
+% =========================================================================
+% II.3 DEEP NEURAL NETWORK (DNN)
 % =========================================================================
 \section{\textit{Deep Neural Network} (DNN)}
 \label{sec:dnn}
 
-\textit{Deep Neural Network} (DNN) merupakan model jaringan saraf tiruan berlapis jamak (\textit{multi-layer}) yang memetakan matriks data masukan $X \in \mathbb{R}^{N \times D}$ ($N$ sampel data berdimensi fitur $D$) ke matriks keluaran $\hat{Y} \in \mathbb{R}^{N \times n_L}$ melalui komposisi transformasi afin dan fungsi aktivasi non-linier pada setiap lapisannya. Untuk arsitektur jaringan dengan $L$ lapisan ($\ell = 1, 2, \dots, L$) yang masing-masing memiliki $n_\ell \in \mathbb{N}^+$ neuron, lapisan masukan ditetapkan sebagai $X^{(0)} = X \in \mathbb{R}^{N \times n_0}$ dengan $n_0 = D$, dan secara rekursif $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$ ditransformasikan menjadi $X^{(\ell)} \in \mathbb{R}^{N \times n_\ell}$ hingga mencapai lapisan keluaran ($\ell = L$). Lapisan $\ell = 1, \dots, L-1$ disebut sebagai \textit{hidden layer}, sedangkan $\ell = L$ disebut sebagai \textit{output layer}.
+Merujuk pada \cite{goodfellow2016deep, zhang2023dive}, \textit{Deep Neural Network} (DNN) merupakan model jaringan saraf tiruan berlapis jamak yang memetakan matriks data masukan $X \in \mathbb{R}^{N \times D}$ ($N$ sampel data berdimensi fitur $D$) ke matriks keluaran $\hat{Y} \in \mathbb{R}^{N \times n_{L_{\text{DNN}}}}$ melalui komposisi transformasi afin dan fungsi aktivasi non-linier pada setiap lapisannya. Untuk arsitektur jaringan dengan $L_{\text{DNN}}$ lapisan ($\ell = 1, 2, \dots, L_{\text{DNN}}$) yang masing-masing memiliki $n_\ell \in \mathbb{N}^+$ neuron, lapisan masukan ditetapkan sebagai $X^{(0)} = X \in \mathbb{R}^{N \times n_0}$ dengan $n_0 = D$, dan secara rekursif $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$ ditransformasikan menjadi $X^{(\ell)} \in \mathbb{R}^{N \times n_\ell}$ hingga mencapai lapisan keluaran ($\ell = L_{\text{DNN}}$). Lapisan $\ell = 1, \dots, L_{\text{DNN}} - 1$ disebut sebagai lapisan tersembunyi, sedangkan $\ell = L_{\text{DNN}}$ disebut sebagai lapisan keluaran. Struktur arsitektur DNN berlapis ini disajikan pada Gambar~\ref{fig:arsitektur_dnn}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_arsitektur_dnn.pdf}
+    \caption{Arsitektur \textit{Deep Neural Network} (DNN) dengan $L_{\text{DNN}}$ lapisan: lapisan masukan $X^{(0)}$, $L_{\text{DNN}}-1$ lapisan tersembunyi beraktivasi \textit{ReLU}, serta lapisan keluaran $\hat{Y}$ beraktivasi \textit{Sigmoid}.}
+    \label{fig:arsitektur_dnn}
+\end{figure}
 
 % -------------------------------------------------------------------------
-\subsection{\textit{Forward Propagation} pada Satu Lapisan}
+\subsection{Perambatan Maju pada Satu Lapisan}
 \label{subsec:dnn_forward_det}
 
-Proses perambatan maju (\textit{forward propagation}) pada satu lapisan ke-$\ell$ ($\ell \in \{1, \dots, L\}$) terhadap $N$ sampel data sekaligus dinyatakan dalam bentuk matriks. Misalkan $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$ menyatakan matriks fitur masukan dari lapisan sebelumnya, $W^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ menyatakan matriks bobot dengan elemen $w^{(\ell)}_{k, j}$ yang menghubungkan fitur ke-$k$ pada lapisan $\ell - 1$ ke neuron ke-$j$ pada lapisan $\ell$, dan $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$ menyatakan vektor baris bias. Operasi \textit{forward propagation} satu lapisan dirumuskan sebagai:
+Proses perambatan maju pada lapisan ke-$\ell$ ($\ell = 1, \dots, L_{\text{DNN}}$) terhadap $N$ sampel data sekaligus dinyatakan dalam bentuk matriks. Misalkan $X^{(\ell-1)} \in \mathbb{R}^{N \times n_{\ell-1}}$ menyatakan matriks fitur masukan dari lapisan sebelumnya, $W^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ menyatakan matriks bobot dengan elemen $w^{(\ell)}_{k, j}$ yang menghubungkan fitur ke-$k$ pada lapisan $\ell - 1$ ke neuron ke-$j$ pada lapisan $\ell$, dan $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$ menyatakan vektor baris bias. Operasi perambatan maju satu lapisan dirumuskan sebagai:
 \begin{align*}
     H^{(\ell)} &= X^{(\ell-1)} W^{(\ell)} + \mathbf{1}_N \mathbf{b}^{(\ell)} \in \mathbb{R}^{N \times n_\ell}, \\
     X^{(\ell)} &= f^{(\ell)}\!\left( H^{(\ell)} \right) \in \mathbb{R}^{N \times n_\ell},
 \end{align*}
-di mana $\mathbf{1}_N = [1, 1, \dots, 1]^T \in \mathbb{R}^{N \times 1}$ menyatakan vektor kolom bernilai satu, $H^{(\ell)}$ menyatakan matriks pra-aktivasi (\textit{pre-activation}), dan $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ menyatakan fungsi aktivasi yang diterapkan secara elemen-demi-elemen (\textit{element-wise}). Secara elemen, nilai pra-aktivasi pada sampel ke-$i$ dan neuron ke-$j$ memenuhi $h^{(\ell)}_{i, j} = \sum_{k=1}^{n_{\ell-1}} x^{(\ell-1)}_{i, k} w^{(\ell)}_{k, j} + b^{(\ell)}_j$.
+di mana $\mathbf{1}_N = [1, 1, \dots, 1]^T \in \mathbb{R}^{N \times 1}$ menyatakan vektor kolom bernilai satu, $H^{(\ell)}$ menyatakan matriks pra-aktivasi, dan $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ menyatakan fungsi aktivasi yang diterapkan secara elemen-demi-elemen. Secara elemen, nilai pra-aktivasi pada sampel ke-$i$ dan neuron ke-$j$ memenuhi $h^{(\ell)}_{i, j} = \sum_{k=1}^{n_{\ell-1}} x^{(\ell-1)}_{i, k} w^{(\ell)}_{k, j} + b^{(\ell)}_j$.
 
 % -------------------------------------------------------------------------
 \subsection{Fungsi Aktivasi}
 \label{subsec:fungsi_aktivasi}
 
-Fungsi aktivasi $f^{(\ell)} : \mathbb{R} \to \mathbb{R}$ memberikan sifat non-linieritas pada jaringan sehingga model mampu mempelajari pemetaan kompleks antar ruang berdimensi tinggi. Dalam penelitian ini digunakan fungsi aktivasi \textit{Sigmoid} dan \textit{Rectified Linear Unit} (ReLU), dengan fungsi aktivasi \textit{Sigmoid} diterapkan pada lapisan keluaran ($\ell = L$) sehingga nilai keluaran jaringan berada pada interval $(0, 1)$.
+Fungsi aktivasi memberikan sifat non-linieritas pada jaringan sehingga model mampu mempelajari pemetaan kompleks antar ruang berdimensi tinggi. Dalam penelitian ini digunakan fungsi aktivasi \textit{Rectified Linear Unit} (ReLU) pada seluruh lapisan tersembunyi (baik lapisan konvolusi 2D maupun lapisan tersembunyi DNN) serta fungsi aktivasi \textit{Sigmoid} pada lapisan keluaran DNN ($\ell = L_{\text{DNN}}$) sehingga nilai keluaran jaringan berada pada interval $(0, 1)$.
 
 \begin{definisi}[Fungsi Aktivasi Sigmoid]
 \label{def:sigmoid}
@@ -103,11 +166,18 @@ dengan turunan (subgradien pada $h = 0$) yang digunakan dalam komputasi gradien:
 \end{equation*}
 \end{definisi}
 
-Ringkasan kedua fungsi aktivasi beserta sifat turunannya disajikan pada Tabel~\ref{tab:ringkasan_aktivasi}.
+Ringkasan kedua fungsi aktivasi beserta sifat turunannya disajikan pada Tabel~\ref{tab:ringkasan_aktivasi}, sedangkan kurva fungsi beserta turunannya ditampilkan pada Gambar~\ref{fig:aktivasi_relu_sigmoid}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_aktivasi_relu_sigmoid.pdf}
+    \caption{Kurva fungsi aktivasi dan turunannya: (a) fungsi \textit{Sigmoid} beserta turunannya dan (b) fungsi \textit{ReLU} beserta subgradiennya.}
+    \label{fig:aktivasi_relu_sigmoid}
+\end{figure}
 
 \begin{table}[tbp]
     \centering
-    \caption{Ringkasan fungsi aktivasi dan turunannya yang digunakan pada arsitektur DNN.}
+    \caption{Ringkasan fungsi aktivasi dan turunannya yang digunakan pada lapisan konvolusi 2D dan DNN.}
     \label{tab:ringkasan_aktivasi}
     \begin{tabular}{@{}llll@{}}
         \toprule
@@ -120,37 +190,73 @@ Ringkasan kedua fungsi aktivasi beserta sifat turunannya disajikan pada Tabel~\r
 \end{table}
 
 % -------------------------------------------------------------------------
-\subsection{Fungsi Objektif dan \textit{Gradient Descent}}
+\subsection{Fungsi Objektif \textit{Weighted MSE} dan \textit{Gradient Descent}}
 \label{subsec:fungsi_objektif}
 
-Karena lapisan terakhir ($\ell = L$) menggunakan fungsi aktivasi \textit{Sigmoid}, prediksi keluaran jaringan untuk $N$ sampel data adalah:
+Karena lapisan terakhir ($\ell = L_{\text{DNN}}$) menggunakan fungsi aktivasi \textit{Sigmoid}, prediksi keluaran jaringan untuk $N$ sampel data adalah:
 \begin{equation*}
-    H^{(L)} = X^{(L-1)} W^{(L)} + \mathbf{1}_N \mathbf{b}^{(L)}, \qquad \hat{Y} = f_{\mathrm{sig}}\!\left( H^{(L)} \right) \in (0, 1)^{N \times n_L}.
+    H^{(L_{\text{DNN}})} = X^{(L_{\text{DNN}}-1)} W^{(L_{\text{DNN}})} + \mathbf{1}_N \mathbf{b}^{(L_{\text{DNN}})}, \qquad \hat{Y} = f_{\mathrm{sig}}\!\left( H^{(L_{\text{DNN}})} \right) \in (0, 1)^{N \times n_{L_{\text{DNN}}}}.
 \end{equation*}
-Diberikan matriks target observasi $Y \in \mathbb{R}^{N \times n_L}$ dengan elemen ke-$(i, j)$ adalah $y_{i, j}$. Kualitas prediksi diukur menggunakan fungsi objektif (\textit{loss function}) \textit{Mean Squared Error} (MSE):
+Diberikan matriks target observasi $Y \in \mathbb{R}^{N \times n_{L_{\text{DNN}}}}$ dengan elemen ke-$(i, j)$ adalah $y_{i, j}$. Untuk mengantisipasi ketidakseimbangan proporsi kelas antar sampel, kualitas prediksi diukur menggunakan fungsi objektif \textit{Weighted Mean Squared Error} (Weighted MSE) dengan bobot sampel tak-negatif $w_i > 0$:
 \begin{equation}
-    \mathcal{L} = \frac{1}{2N} \sum_{i=1}^N \sum_{j=1}^{n_L} \left( y_{i, j} - \hat{y}_{i, j} \right)^2, \label{eq:bab2_loss_mse}
+    \mathcal{L} = \frac{1}{2N} \sum_{i=1}^N \sum_{j=1}^{n_{L_{\text{DNN}}}} w_i \left( y_{i, j} - \hat{y}_{i, j} \right)^2, \label{eq:bab2_loss_wmse}
 \end{equation}
-di mana faktor $\frac{1}{2}$ disertakan untuk menyederhanakan koefisien saat proses diferensiasi terhadap $\hat{Y}$.
+di mana faktor $\frac{1}{2}$ disertakan untuk menyederhanakan koefisien saat proses diferensiasi terhadap $\hat{Y}$. Apabila bobot disamakan menjadi $w_i = 1$ untuk seluruh sampel, Persamaan~\eqref{eq:bab2_loss_wmse} tereduksi langsung menjadi fungsi objektif \textit{Mean Squared Error} (MSE) standar.
 
 Pelatihan jaringan bertujuan meminimumkan fungsi objektif $\mathcal{L}$ terhadap himpunan parameter model. Menggunakan algoritma \textit{Gradient Descent} dengan laju pembelajaran (\textit{learning rate}) $\eta > 0$, pembaruan setiap parameter model $\theta$ pada iterasi ke-$t$ dirumuskan secara umum sebagai:
 \begin{equation}
     \theta_{t+1} = \theta_t - \eta \frac{\partial \mathcal{L}}{\partial \theta_t}, \label{eq:bab2_gd_umum}
 \end{equation}
-di mana gradien $\frac{\partial \mathcal{L}}{\partial \theta_t}$ dihitung secara mundur dari lapisan keluaran menuju lapisan masukan melalui aturan rantai (\textit{backward propagation}).
+di mana gradien $\frac{\partial \mathcal{L}}{\partial \theta_t}$ dihitung secara mundur dari lapisan keluaran menuju lapisan masukan melalui aturan rantai (perambatan balik).
 
 % =========================================================================
-% II.3 REPARAMETERIZATION TRICK PADA BOBOT BERDISTRIBUSI NORMAL
+% II.4 PARAMETERISASI ULANG PADA BOBOT BERDISTRIBUSI NORMAL
 % =========================================================================
-\section{\textit{Reparameterization Trick} pada Bobot Berdistribusi Normal}
+\section{Parameterisasi Ulang pada Bobot Berdistribusi Normal}
 \label{sec:reparam_trick}
 
 Pada model DNN konvensional, setiap bobot $w^{(\ell)}_{k, j}$ bernilai skalar tunggal sehingga tidak memodelkan ketidakpastian parameter. Untuk merepresentasikan ketidakpastian parameter jaringan, setiap bobot dimodelkan sebagai peubah acak berdistribusi Normal $w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left(\mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2\right)$.
 
-Apabila matriks bobot $W^{(\ell)}$ diambil sampelnya secara langsung dari distribusi Normal, operasi pengambilan sampel acak tersebut tidak terdiferensialkan terhadap parameter distribusi rata-rata dan simpangan bakunya, sehingga aliran gradien saat pelatihan terputus. Permasalahan ini diselesaikan melalui \textit{reparameterization trick}, yakni memisahkan komponen parameter deterministik dari sumber keacakan Normal Baku.
+Apabila matriks bobot $W^{(\ell)}$ diambil sampelnya secara langsung dari distribusi Normal, operasi pengambilan sampel acak tersebut tidak terdiferensialkan terhadap parameter distribusi rata-rata dan simpangan bakunya, sehingga aliran gradien saat pelatihan terputus. Permasalahan ini diselesaikan melalui parameterisasi ulang \cite{mldl_reparam_medium}, yakni memisahkan komponen parameter deterministik dari sumber keacakan Normal Baku.
 
-Untuk satu lapisan $\ell \in \{1, \dots, L\}$, diasumsikan seluruh elemen bobot $w^{(\ell)}_{k, j}$ pada matriks bobot $W^{(\ell)}$ berukuran $n_{\ell-1} \times n_\ell$ saling bebas stokastik dan berdistribusi $w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left(\mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2\right)$ ($k = 1, \dots, n_{\ell-1}$; $j = 1, \dots, n_\ell$). Merujuk pada Definisi~\ref{def:normal_univariat} dan Teorema~\ref{thm:mvn_afin_diag}, diperoleh representasi matriks bobot tereparameterisasi untuk satu lapisan:
+Untuk satu lapisan $\ell \in \{1, \dots, L_{\text{DNN}}\}$, diasumsikan seluruh elemen bobot $w^{(\ell)}_{k, j}$ pada matriks bobot $W^{(\ell)}$ berukuran $n_{\ell-1} \times n_\ell$ saling bebas stokastik dan berdistribusi $w^{(\ell)}_{k, j} \sim \mathcal{N}\!\left(\mu^{(\ell)}_{k, j},\; \left(\sigma^{(\ell)}_{k, j}\right)^2\right)$ ($k = 1, \dots, n_{\ell-1}$; $j = 1, \dots, n_\ell$). Merujuk pada Definisi~\ref{def:normal_univariat} dan Teorema~\ref{thm:mvn_afin_diag}, diperoleh representasi matriks bobot hasil parameterisasi ulang untuk satu lapisan:
 \begin{equation}
     W^{(\ell)} = M^{(\ell)} + \Sigma^{(\ell)} \odot Z^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}, \qquad Z^{(\ell)}_{k, j} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1). \label{eq:bab2_matrix_W_reparam}
 \end{equation}
-Di sini $M^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks rata-rata bobot dan $\Sigma^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks simpangan baku bobot; keduanya menjadi parameter terlatih (\textit{learnable parameters}) bersama vektor bias $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$, sedangkan sumber keacakan $Z^{(\ell)}$ bersifat independen terhadap parameter yang dioptimasi.
+Di sini $M^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks rata-rata bobot dan $\Sigma^{(\ell)} \in \mathbb{R}^{n_{\ell-1} \times n_\ell}$ adalah matriks simpangan baku bobot; keduanya menjadi parameter terlatih (\textit{learnable parameters}) bersama vektor bias $\mathbf{b}^{(\ell)} \in \mathbb{R}^{1 \times n_\ell}$, sedangkan sumber keacakan $Z^{(\ell)}$ bersifat independen terhadap parameter yang dioptimasi. Perbedaan aliran gradien antara pengambilan sampel langsung dan parameterisasi ulang diilustrasikan pada Gambar~\ref{fig:reparam_trick}.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig_reparam_trick.pdf}
+    \caption{Perbandingan aliran komputasi maju dan gradien balik pada bobot berdistribusi Normal: (a) pengambilan sampel langsung memutus aliran gradien dan (b) parameterisasi ulang mempertahankan aliran gradien terhadap $M^{(\ell)}$ dan $\Sigma^{(\ell)}$.}
+    \label{fig:reparam_trick}
+\end{figure}
+
+% =========================================================================
+% II.5 METRIK EVALUASI SEGMENTASI GAMBAR
+% =========================================================================
+\section{Metrik Evaluasi Segmentasi Gambar}
+\label{sec:metrik_segmentasi}
+
+Untuk mengevaluasi kualitas segmentasi gambar biner pada suatu gambar uji berjumlah $N_{\text{img}}$ piksel, kelas prediksi piksel $\hat{c}_p \in \{0, 1\}$ dibandingkan terhadap target biner sebenarnya $y_p \in \{0, 1\}$ guna menyusun empat komponen matriks kebingungan:
+\begin{align*}
+    \mathrm{TP} &= \left|\left\{ p \in \{1, \dots, N_{\text{img}}\} \mid y_p = 1 \text{ dan } \hat{c}_p = 1 \right\}\right|, \\
+    \mathrm{TN} &= \left|\left\{ p \in \{1, \dots, N_{\text{img}}\} \mid y_p = 0 \text{ dan } \hat{c}_p = 0 \right\}\right|, \\
+    \mathrm{FP} &= \left|\left\{ p \in \{1, \dots, N_{\text{img}}\} \mid y_p = 0 \text{ dan } \hat{c}_p = 1 \right\}\right|, \\
+    \mathrm{FN} &= \left|\left\{ p \in \{1, \dots, N_{\text{img}}\} \mid y_p = 1 \text{ dan } \hat{c}_p = 0 \right\}\right|,
+\end{align*}
+dengan $|A|$ menyatakan banyaknya elemen (kardinalitas) himpunan $A$, sehingga $\mathrm{TP}$, $\mathrm{TN}$, $\mathrm{FP}$, dan $\mathrm{FN}$ berturut-turut menyatakan banyaknya piksel \textit{True Positive}, \textit{True Negative}, \textit{False Positive}, dan \textit{False Negative}.
+
+Mengacu pada evaluasi klasifikasi piksel dalam \cite{salinas2011using}, kesesuaian spasial tiap kelas diukur memakai \textit{Tanimoto Coefficient} (TC) atau \textit{Intersection over Union} (IoU) untuk kelas latar belakang ($\mathrm{TC\text{-}BG}$) dan kelas objek ($\mathrm{TC\text{-}FG}$):
+\begin{equation}
+    \mathrm{TC\text{-}BG} = \frac{\mathrm{TN}}{\mathrm{TN} + \mathrm{FP} + \mathrm{FN}}, \qquad
+    \mathrm{TC\text{-}FG} = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP} + \mathrm{FN}}. \label{eq:bab2_metrik_tc}
+\end{equation}
+Sebagai pelengkap, kualitas segmentasi pada tingkat piksel juga diukur melalui akurasi keseluruhan ($\mathrm{Accuracy}$), koefisien kesamaan $\mathrm{Dice\text{-}FG}$, presisi ($\mathrm{Precision\text{-}FG}$), dan \textit{recall} ($\mathrm{Recall\text{-}FG}$):
+\begin{align*}
+    \mathrm{Accuracy} &= \frac{\mathrm{TP} + \mathrm{TN}}{\mathrm{TP} + \mathrm{TN} + \mathrm{FP} + \mathrm{FN}}, &
+    \mathrm{Dice\text{-}FG} &= \frac{2\,\mathrm{TP}}{2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN}}, \\
+    \mathrm{Precision\text{-}FG} &= \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP}}, &
+    \mathrm{Recall\text{-}FG} &= \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FN}}.
+\end{align*}
+Secara aljabar, $\mathrm{Dice\text{-}FG}$ berhubungan monotonik dengan $\mathrm{TC\text{-}FG}$ pada Persamaan~\eqref{eq:bab2_metrik_tc} melalui identitas $\mathrm{Dice\text{-}FG} = \frac{2\,\mathrm{TC\text{-}FG}}{1 + \mathrm{TC\text{-}FG}}$. Berbeda dengan $\mathrm{Accuracy}$ yang dapat tampak tinggi apabila kelas latar belakang sangat dominan ($\mathrm{TN} \gg \mathrm{TP}$), kombinasi $\mathrm{TC\text{-}FG}$, $\mathrm{Dice\text{-}FG}$, $\mathrm{Precision\text{-}FG}$, dan $\mathrm{Recall\text{-}FG}$ secara langsung memisahkan kesalahan akibat kelebihan prediksi objek (\textit{over-segmentation}, $\mathrm{FP}$ besar) dari kesalahan akibat kegagalan mendeteksi objek (\textit{under-segmentation}, $\mathrm{FN}$ besar).

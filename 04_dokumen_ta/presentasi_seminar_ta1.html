@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seminar Tugas Akhir I — Presentasi Interaktif</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <style>
+    :root {
+      --bg-stage: #eef1f5;
+      --slide-bg: #ffffff;
+      --navy: #1b365d;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --soft: #f8fafc;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-stage);
+      color: var(--text);
+      overflow: hidden;
+    }
+    svg text {
+      font-family: "Plus Jakarta Sans", sans-serif;
+    }
+    .app {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 26px 10px;
+      min-height: 0;
+    }
+    .slide-frame {
+      width: min(100%, calc((100vh - 92px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: var(--slide-bg);
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.12);
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .left-bar {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      width: 1.4%;
+      background: var(--navy);
+    }
+    .top-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 0.55%;
+      background: var(--navy);
+    }
+    .slide-inner {
+      flex: 1;
+      padding: 4.5% 6% 5.5%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+    }
+    .slide-inner.top-align {
+      justify-content: flex-start;
+    }
+    .page-num {
+      position: absolute;
+      right: 4%;
+      bottom: 3.2%;
+      font-size: clamp(11px, 1.1vw, 15px);
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .section-tag {
+      font-size: clamp(10px, 0.9vw, 12.5px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.6%;
+    }
+    .cover-grid {
+      display: grid;
+      grid-template-columns: 1fr 22%;
+      align-items: center;
+      gap: 4%;
+      height: 100%;
+    }
+    .cover-logo-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .cover-logo {
+      width: 72%;
+      max-width: 170px;
+      height: auto;
+      object-fit: contain;
+      opacity: 0.92;
+    }
+    h1.cover-title {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(22px, 3.3vw, 48px);
+      line-height: 1.12;
+      color: var(--navy);
+      margin: 0 0 2.4%;
+    }
+    .divider {
+      width: 11%;
+      height: 4px;
+      background: var(--navy);
+      margin-bottom: 2.4%;
+    }
+    .cover-sub {
+      font-size: clamp(12px, 1.35vw, 20px);
+      line-height: 1.45;
+      color: var(--text);
+      margin-bottom: 2.8%;
+    }
+    .cover-meta {
+      font-size: clamp(11px, 1.15vw, 16.5px);
+      line-height: 1.55;
+      color: #374151;
+    }
+    h2.slide-title {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-size: clamp(19px, 2.3vw, 33px);
+      color: var(--navy);
+      margin: 0 0 0.8%;
+      line-height: 1.18;
+    }
+    .title-rule {
+      width: 5.5%;
+      height: 3px;
+      background: var(--navy);
+      margin-bottom: 2%;
+      flex-shrink: 0;
+    }
+    .divider-slide {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: 100%;
+    }
+    .divider-num {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-size: clamp(36px, 5vw, 72px);
+      font-weight: 700;
+      color: #cbd5e1;
+      line-height: 1;
+      margin-bottom: 1%;
+    }
+    .divider-title {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(28px, 3.8vw, 56px);
+      color: var(--navy);
+      margin: 0;
+    }
+    .points {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.15vw, 16px);
+      font-size: clamp(12px, 1.25vw, 18px);
+      line-height: 1.42;
+    }
+    .point-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .point-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--navy);
+      margin-top: 0.52em;
+      flex-shrink: 0;
+    }
+    .split-55-45 {
+      display: grid;
+      grid-template-columns: 1.18fr 0.92fr;
+      gap: 3%;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+    .split-60-40 {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 2.8%;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+    .cols-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.4%;
+    }
+    .cols-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2.2%;
+    }
+    .cols-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2%;
+    }
+    .card {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 6px;
+      padding: 3.5% 4.5%;
+    }
+    .card-label {
+      font-size: clamp(10.5px, 0.98vw, 14px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+    .card-body {
+      font-size: clamp(11.5px, 1.15vw, 16.5px);
+      line-height: 1.42;
+      color: var(--text);
+    }
+    .fig-wrap {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.4% 2%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .fig-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .fig-cap {
+      font-size: clamp(9.5px, 0.85vw, 12px);
+      color: var(--muted);
+      margin-top: 6px;
+      text-align: center;
+    }
+    .svg-card {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2.5%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      min-height: 0;
+    }
+    .svg-card svg {
+      width: 100%;
+      height: auto;
+      max-height: 100%;
+      display: block;
+    }
+    .math-box {
+      position: relative;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--navy);
+      border-radius: 6px;
+      padding: 1.6% 2.4%;
+      margin: 1.2% 0;
+      text-align: center;
+      font-size: clamp(12px, 1.25vw, 18px);
+      overflow-x: auto;
+    }
+    .copy-tex-btn {
+      position: absolute;
+      top: 5px;
+      right: 7px;
+      opacity: 0;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--navy);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .math-box:hover .copy-tex-btn { opacity: 1; }
+    .num-list {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.4vw, 20px);
+    }
+    .num-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      font-size: clamp(12.5px, 1.32vw, 19px);
+      line-height: 1.45;
+    }
+    .num-badge {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-weight: 700;
+      font-size: clamp(14px, 1.5vw, 22px);
+      color: var(--navy);
+      min-width: 2em;
+    }
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2%;
+      margin-top: 2%;
+    }
+    .tl-step {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5%;
+    }
+    .tl-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .tl-title {
+      font-size: clamp(12.5px, 1.25vw, 18px);
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+    .tl-desc {
+      font-size: clamp(11px, 1.05vw, 15px);
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .toolbar {
+      height: 54px;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: #f1f5f9; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn-navy {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .btn-navy:hover:not(:disabled) { background: #142947; }
+    .slide-counter {
+      font-weight: 700;
+      color: var(--navy);
+      min-width: 90px;
+      text-align: center;
+    }
+    .grid-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      z-index: 40;
+    }
+    .grid-modal.open { display: flex; }
+    .grid-panel {
+      background: #ffffff;
+      width: min(1150px, 100%);
+      max-height: 88vh;
+      border-radius: 10px;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .grid-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .grid-head h3 { margin: 0; color: var(--navy); font-size: 16px; }
+    .grid-items {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .grid-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      background: #ffffff;
+    }
+    .grid-card:hover { border-color: var(--navy); background: var(--soft); }
+    .grid-card.active { border: 2px solid var(--navy); background: #eef2f7; }
+    .grid-card-num { font-size: 11px; font-weight: 700; color: var(--navy); }
+    .grid-card-title { font-size: 12.5px; font-weight: 600; margin-top: 3px; line-height: 1.3; }
+    .toast {
+      position: fixed;
+      bottom: 68px;
+      right: 22px;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    body.fs .toolbar { display: none; }
+    body.fs .stage { padding: 0; background: #111827; }
+    body.fs .slide-frame { width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage">
+      <div class="slide-frame" id="slideFrame"></div>
+    </div>
+    <div class="toolbar">
+      <div class="tb-group">
+        <button class="btn" id="prevBtn">← Sebelumnya</button>
+        <span class="slide-counter" id="counter">1 / 34</span>
+        <button class="btn" id="nextBtn">Berikutnya →</button>
+      </div>
+      <div class="tb-group">
+        <span style="color:var(--muted);font-size:12px;">Arahkan kursor ke kotak rumus untuk salin LaTeX</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn" id="copySlideBtn">Salin Teks Slide</button>
+        <button class="btn" id="gridBtn">Semua Slide (G)</button>
+        <button class="btn btn-navy" id="fsBtn">Fullscreen (F)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-panel">
+      <div class="grid-head">
+        <h3>Daftar 34 Slide Presentasi</h3>
+        <button class="btn" id="closeGridBtn">Tutup (Esc)</button>
+      </div>
+      <div class="grid-items" id="gridItems"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Tersalin ke clipboard</div>
+
+  <script>
+    function mathBox(tex) {
+      const escaped = tex.replace(/"/g, "&quot;");
+      return `<div class="math-box" data-tex="${escaped}"><button class="copy-tex-btn" type="button">Salin LaTeX</button><div class="katex-slot"></div></div>`;
+    }
+
+    const SLIDES = [
+      {
+        title: "Sampul",
+        plainText: "Segmentasi Gambar Menggunakan Deep Neural Network dengan Bobot Berdistribusi Normal | Seminar Tugas Akhir I · Program Studi Sarjana Matematika · FMIPA · ITB | Gulit Radian Wiyarno · NIM 10123033 | Pembimbing Pertama: Prof. Sapto Wahyu Indratno, S.Si., M.Sc., Ph.D. | Pembimbing Kedua: Maharani Ahsani Ummi, S.Si., M.Si., M.Sc., Ph.D.",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner">
+            <div class="cover-grid">
+              <div>
+                <h1 class="cover-title">Segmentasi Gambar Menggunakan<br>Deep Neural Network dengan<br>Bobot Berdistribusi Normal</h1>
+                <div class="divider"></div>
+                <div class="cover-sub">Seminar Tugas Akhir I · Program Studi Sarjana Matematika<br>Fakultas Matematika dan Ilmu Pengetahuan Alam · ITB</div>
+                <div class="cover-meta">
+                  <strong>Gulit Radian Wiyarno</strong> · NIM 10123033<br>
+                  Pembimbing Pertama: Prof. Sapto Wahyu Indratno, S.Si., M.Sc., Ph.D.<br>
+                  Pembimbing Kedua: Maharani Ahsani Ummi, S.Si., M.Si., M.Sc., Ph.D.
+                </div>
+              </div>
+              <div class="cover-logo-box">
+                <img class="cover-logo" src="presentasi_assets/logo-itb-hitam.jpg" alt="Logo ITB" />
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Agenda",
+        plainText: "Agenda: 01 Pendahuluan, 02 Landasan Teori, 03 Model, 04 Rencana Kerja",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">Ikhtisar</div>
+            <h2 class="slide-title">Agenda Presentasi</h2>
+            <div class="title-rule"></div>
+            <div class="cols-4" style="margin-top:5%;">
+              <div class="card"><div class="card-label">01</div><div class="card-body"><strong>Pendahuluan</strong><br>Latar belakang, rumusan, tujuan, & batasan</div></div>
+              <div class="card"><div class="card-label">02</div><div class="card-body"><strong>Landasan Teori</strong><br>Normal, konvolusi 2D, DNN, Weighted MSE</div></div>
+              <div class="card"><div class="card-label">03</div><div class="card-body"><strong>Model</strong><br>Arsitektur, backprop, inferensi, & metrik</div></div>
+              <div class="card"><div class="card-label">04</div><div class="card-body"><strong>Rencana Kerja</strong><br>Tahapan eksperimen menuju Seminar TA II</div></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "01 Pendahuluan",
+        plainText: "01 Pendahuluan",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner"><div class="divider-slide"><div class="divider-num">01</div><h2 class="divider-title">Pendahuluan</h2></div></div>`
+      },
+      {
+        title: "Segmentasi Gambar Biner",
+        plainText: "Segmentasi Gambar Biner: Masukan gambar digital, keluaran label biner tiap piksel (1 objek, 0 latar belakang), tujuan memisahkan wilayah objek secara akurat pada seluruh gambar.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Segmentasi Gambar Biner</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div class="points">
+                <div class="point-row"><span class="point-dot"></span><span><strong>Masukan:</strong> Gambar digital dengan intensitas warna piksel sebagai representasi objek dan latar belakang.</span></div>
+                <div class="point-row"><span class="point-dot"></span><span><strong>Keluaran:</strong> Label biner tiap piksel — <strong>1</strong> untuk objek dan <strong>0</strong> untuk latar belakang.</span></div>
+                <div class="point-row"><span class="point-dot"></span><span><strong>Tujuan:</strong> Memisahkan wilayah objek secara akurat pada tingkat piksel di seluruh gambar.</span></div>
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 360 210">
+                  <rect x="14" y="25" width="128" height="128" rx="8" fill="#e2e8f0" stroke="#1b365d" stroke-width="2"/>
+                  <ellipse cx="78" cy="89" rx="38" ry="28" fill="#d97757" opacity="0.88"/>
+                  <circle cx="34" cy="46" r="9" fill="#d97757" opacity="0.65"/>
+                  <text x="78" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">Gambar Masukan</text>
+                  <path d="M154 89 L196 89" stroke="#1b365d" stroke-width="2.5" marker-end="url(#arr4)"/>
+                  <rect x="210" y="25" width="128" height="128" rx="8" fill="#111827" stroke="#1b365d" stroke-width="2"/>
+                  <ellipse cx="274" cy="89" rx="38" ry="28" fill="#ffffff"/>
+                  <text x="274" y="93" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">1 (Objek)</text>
+                  <text x="274" y="140" text-anchor="middle" font-size="11" fill="#e5e7eb">0 (Latar Belakang)</text>
+                  <text x="274" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">Peta Segmentasi Biner</text>
+                  <defs><marker id="arr4" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#1b365d"/></marker></defs>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Keterbatasan DNN Konvensional",
+        plainText: "Keterbatasan DNN Konvensional: Bobot bernilai tetap menghasilkan prediksi titik tunggal tanpa ukuran keraguan, sehingga cenderung terlalu yakin pada area ambigu dan tepi objek.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Keterbatasan DNN Konvensional</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><span class="point-dot"></span><span>Bobot skalar deterministik hanya menghasilkan satu prediksi titik tanpa informasi tingkat keraguan.</span></div>
+                  <div class="point-row"><span class="point-dot"></span><span>Model cenderung terlalu percaya diri pada area piksel yang ambigu dan di sekitar batas tepi objek.</span></div>
+                </div>
+                ${mathBox("\\hat{y} = f(\\mathbf{x};\\, \\mathbf{w})")}
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 340 220">
+                  <text x="170" y="22" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b365d">Prediksi Titik vs. Sebaran Ketidakpastian</text>
+                  <line x1="30" y1="95" x2="310" y2="95" stroke="#94a3b8" stroke-width="1.5"/>
+                  <circle cx="240" cy="95" r="7" fill="#dc2626"/>
+                  <text x="240" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">ŷ = 0,88 (Titik Tunggal)</text>
+                  <text x="170" y="122" text-anchor="middle" font-size="10.5" fill="#64748b">Tanpa ukuran keraguan</text>
+                  <line x1="30" y1="185" x2="310" y2="185" stroke="#94a3b8" stroke-width="1.5"/>
+                  <path d="M90 185 Q170 120 250 185 Z" fill="#1b365d" opacity="0.22" stroke="#1b365d" stroke-width="2"/>
+                  <line x1="170" y1="138" x2="170" y2="185" stroke="#1b365d" stroke-width="2" stroke-dasharray="4 3"/>
+                  <text x="170" y="205" text-anchor="middle" font-size="11" font-weight="700" fill="#1b365d">Sebaran Prediksi + Pita Keraguan</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Keterbatasan Masukan Satu Piksel",
+        plainText: "Keterbatasan Masukan Satu Piksel: Nilai warna satu piksel tunggal mengabaikan konteks piksel tetangga sehingga rentan keliru ketika warna objek dan latar belakang serupa.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Keterbatasan Masukan Satu Piksel</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><span class="point-dot"></span><span>Klasifikasi berbasis warna satu piksel tunggal mengabaikan struktur spasial di sekitarnya.</span></div>
+                  <div class="point-row"><span class="point-dot"></span><span>Piksel objek dan latar belakang dengan warna serupa mudah tertukar tanpa konteks tetangga.</span></div>
+                </div>
+                ${mathBox("\\mathbf{x}_p \\neq \\text{konteks lokal}")}
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 340 220">
+                  <text x="85" y="24" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">Latar Belakang (Patch 3×3)</text>
+                  <g transform="translate(30,36)">
+                    <rect x="0" y="0" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="36" y="0" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="72" y="0" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="0" y="36" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="36" y="36" width="36" height="36" fill="#d97757" stroke="#1b365d" stroke-width="2.5"/>
+                    <rect x="72" y="36" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="0" y="72" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="36" y="72" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="72" y="72" width="36" height="36" fill="#e2e8f0" stroke="#64748b"/>
+                  </g>
+                  <text x="255" y="24" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">Objek (Patch 3×3)</text>
+                  <g transform="translate(200,36)">
+                    <rect x="0" y="0" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="36" y="0" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="72" y="0" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="0" y="36" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="36" y="36" width="36" height="36" fill="#d97757" stroke="#1b365d" stroke-width="2.5"/>
+                    <rect x="72" y="36" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="0" y="72" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="36" y="72" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                    <rect x="72" y="72" width="36" height="36" fill="#d97757" stroke="#64748b"/>
+                  </g>
+                  <text x="170" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f2937">Piksel tengah berwarna sama,</text>
+                  <text x="170" y="194" text-anchor="middle" font-size="11.5" fill="#64748b">tetapi konteks tetangganya berbeda jelas.</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Pendekatan yang Diusulkan — Tahap 1",
+        plainText: "Pendekatan yang Diusulkan — Tahap 1: Ekstraksi fitur spasial dari gambar masukan melalui tumpukan lapisan konvolusi 2D deterministik tanpa pooling.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Pendekatan yang Diusulkan — Tahap 1</h2>
+            <div class="title-rule"></div>
+            <div class="fig-wrap" style="flex:1;">
+              <img class="fig-img" src="presentasi_assets/fig_arsitektur_tahap1.png" alt="Tahap 1: Ekstraksi Fitur Spasial" />
+            </div>
+            <div class="points" style="margin-top:1.2%;">
+              <div class="point-row"><span class="point-dot"></span><span>Ekstraksi fitur spasial dari gambar masukan melalui tumpukan lapisan konvolusi 2D deterministik tanpa <em>pooling</em>.</span></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Pendekatan yang Diusulkan — Tahap 2",
+        plainText: "Pendekatan yang Diusulkan — Tahap 2: Klasifikasi piksel melalui DNN berbobot Normal yang dilatih terpadu (end-to-end) dengan Weighted MSE.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Pendekatan yang Diusulkan — Tahap 2</h2>
+            <div class="title-rule"></div>
+            <div class="fig-wrap" style="flex:1;">
+              <img class="fig-img" src="presentasi_assets/fig_arsitektur_tahap2.png" alt="Tahap 2: DNN Berbobot Normal" />
+            </div>
+            <div class="points" style="margin-top:1.2%;">
+              <div class="point-row"><span class="point-dot"></span><span>Klasifikasi piksel melalui DNN berbobot Normal yang dilatih terpadu (<em>end-to-end</em>) dengan <em>Weighted MSE</em>.</span></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Rumusan Masalah",
+        plainText: "Rumusan Masalah: 1. Formulasi model lapisan konvolusi 2D dan DNN berbobot Normal beserta forward dan backward propagation end-to-end. 2. Prosedur prediksi berbasis sampel Z, simpangan baku, pita persentil, dan keputusan segmentasi. 3. Kinerja segmentasi gambar dan karakteristik ketidakpastian pada variasi arsitektur.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Rumusan Masalah</h2>
+            <div class="title-rule"></div>
+            <div class="num-list" style="margin-top:2%;">
+              <div class="num-item"><span class="num-badge">01</span><span>Bagaimana merumuskan model lapisan konvolusi 2D dan DNN berbobot Normal beserta mekanisme <em>forward</em> dan <em>backward propagation end-to-end</em>?</span></div>
+              <div class="num-item"><span class="num-badge">02</span><span>Bagaimana merumuskan prosedur prediksi berbasis sampel acak <em>Z<sup>(ℓ)</sup></em>, estimasi ketidakpastian persentil, dan aturan keputusan segmentasi?</span></div>
+              <div class="num-item"><span class="num-badge">03</span><span>Bagaimana kinerja segmentasi gambar dan karakteristik ketidakpastian pada variasi arsitektur konvolusi 2D dan DNN?</span></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Tujuan Penelitian",
+        plainText: "Tujuan Penelitian: 1. Merumuskan model matematis dan backprop end-to-end. 2. Merumuskan prosedur prediksi berbasis sampel Z, pita ketidakpastian, dan keputusan biner. 3. Mengimplementasikan dan mengevaluasi kinerja serta pengaruh variasi arsitektur konvolusi 2D dan DNN.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Tujuan Penelitian</h2>
+            <div class="title-rule"></div>
+            <div class="num-list" style="margin-top:2%;">
+              <div class="num-item"><span class="num-badge">01</span><span>Merumuskan model matematis lapisan konvolusi 2D dan DNN berbobot Normal beserta prosedur <em>forward</em> dan <em>backward propagation end-to-end</em>.</span></div>
+              <div class="num-item"><span class="num-badge">02</span><span>Merumuskan mekanisme prediksi berbasis sampel acak <em>Z<sup>(ℓ)</sup></em>, pita ketidakpastian persentil empiris, dan aturan keputusan biner.</span></div>
+              <div class="num-item"><span class="num-badge">03</span><span>Mengimplementasikan dan mengevaluasi kinerja segmentasi gambar serta pengaruh variasi lapisan dan kernel konvolusi 2D maupun arsitektur DNN.</span></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Batasan Masalah: Komponen Tetap",
+        plainText: "Komponen Tetap: Segmentasi biner (0/1), tumpukan lapisan konvolusi 2D tanpa pooling (stride 1, zero-padding penjaga resolusi, filter deterministik), bobot DNN berdistribusi Normal (kovariansi diagonal), ReLU tersembunyi, Sigmoid keluaran, Weighted MSE, Gradient Descent, evaluasi sampel Z.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Batasan Masalah: Komponen Tetap</h2>
+            <div class="title-rule"></div>
+            <div class="cols-3" style="margin-top:3%;">
+              <div class="card"><div class="card-label">Konvolusi 2D</div><div class="card-body">Tumpukan lapisan konvolusi 2D saja tanpa <em>pooling</em> (<em>stride</em> 1, <em>zero-padding</em> penjaga resolusi, bobot deterministik).</div></div>
+              <div class="card"><div class="card-label">Bobot DNN</div><div class="card-body">Saling bebas stokastik dan berdistribusi Normal dengan matriks kovariansi diagonal.</div></div>
+              <div class="card"><div class="card-label">Aktivasi & Optimisasi</div><div class="card-body"><em>ReLU</em> pada seluruh <em>hidden layer</em>, <em>Sigmoid</em> pada <em>output layer</em>, <em>Weighted MSE</em>, dan <em>Gradient Descent</em>.</div></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Batasan Masalah: Komponen Variasi",
+        plainText: "Komponen Variasi: 1. Lapisan konvolusi 2D: jumlah lapisan konvolusi dan ukuran kernel. 2. Bagian DNN: jumlah lapisan dan jumlah neuron pada setiap hidden layer.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">01 · Pendahuluan</div>
+            <h2 class="slide-title">Batasan Masalah: Komponen Variasi</h2>
+            <div class="title-rule"></div>
+            <div class="cols-2" style="margin-top:2%;flex:1;align-items:stretch;">
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+                <div><div class="card-label">Variasi Lapisan Konvolusi 2D</div><div class="card-body">• Jumlah lapisan konvolusi 2D (<em>L<sub>conv</sub></em>)<br>• Ukuran kernel (<em>k<sub>r</sub> × k<sub>r</sub></em>)</div></div>
+                <svg viewBox="0 0 300 105" style="margin-top:10px;">
+                  <rect x="20" y="25" width="38" height="38" fill="#e2e8f0" stroke="#1b365d" stroke-width="1.5"/>
+                  <text x="39" y="80" text-anchor="middle" font-size="11" fill="#1b365d">2×2</text>
+                  <rect x="105" y="18" width="52" height="52" fill="#cbd5e1" stroke="#1b365d" stroke-width="1.5"/>
+                  <text x="131" y="88" text-anchor="middle" font-size="11" fill="#1b365d">3×3</text>
+                  <rect x="200" y="10" width="68" height="68" fill="#94a3b8" opacity="0.45" stroke="#1b365d" stroke-width="1.5"/>
+                  <text x="234" y="96" text-anchor="middle" font-size="11" fill="#1b365d">5×5 / L_conv</text>
+                </svg>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+                <div><div class="card-label">Variasi Bagian DNN</div><div class="card-body">• Jumlah lapisan jaringan (<em>L</em>)<br>• Jumlah neuron tiap <em>hidden layer</em> (<em>n<sub>ℓ</sub></em>)</div></div>
+                <svg viewBox="0 0 300 105" style="margin-top:10px;">
+                  <circle cx="45" cy="30" r="8" fill="#1b365d"/><circle cx="45" cy="54" r="8" fill="#1b365d"/><circle cx="45" cy="78" r="8" fill="#1b365d"/>
+                  <circle cx="135" cy="24" r="8" fill="#3b82f6"/><circle cx="135" cy="46" r="8" fill="#3b82f6"/><circle cx="135" cy="68" r="8" fill="#3b82f6"/><circle cx="135" cy="90" r="8" fill="#3b82f6"/>
+                  <circle cx="225" cy="40" r="8" fill="#3b82f6"/><circle cx="225" cy="68" r="8" fill="#3b82f6"/>
+                  <line x1="53" y1="30" x2="127" y2="24" stroke="#94a3b8"/><line x1="53" y1="54" x2="127" y2="46" stroke="#94a3b8"/><line x1="53" y1="78" x2="127" y2="68" stroke="#94a3b8"/>
+                  <line x1="143" y1="24" x2="217" y2="40" stroke="#94a3b8"/><line x1="143" y1="68" x2="217" y2="68" stroke="#94a3b8"/>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "02 Landasan Teori",
+        plainText: "02 Landasan Teori",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner"><div class="divider-slide"><div class="divider-num">02</div><h2 class="divider-title">Landasan Teori</h2></div></div>`
+      },
+      {
+        title: "Distribusi Normal",
+        plainText: "Distribusi Normal: X ~ N(mu, sigma^2), Z ~ N(0, 1), transformasi linier X = mu + sigma Z (berlaku untuk sigma > 0 maupun sigma < 0 berkat simetri -Z =d Z), dan perluasan komponen saling bebas X = mu + sigma * Z.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">02 · Landasan Teori</div>
+            <h2 class="slide-title">Distribusi Normal</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("X \\sim \\mathcal{N}(\\mu, \\sigma^2), \\qquad X = \\mu + \\sigma Z \\quad (Z \\sim \\mathcal{N}(0, 1))")}
+                <div class="points" style="margin-top:2%;">
+                  <div class="point-row"><span class="point-dot"></span><span>Sifat simetri Normal Baku (−Z berdistribusi sama dengan Z) menjamin hubungan ini sah baik untuk σ &gt; 0 maupun σ &lt; 0.</span></div>
+                  <div class="point-row"><span class="point-dot"></span><span>Untuk komponen saling bebas, perkalian dilakukan elemen-demi-elemen.</span></div>
+                </div>
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 340 210">
+                  <line x1="20" y1="165" x2="320" y2="165" stroke="#94a3b8" stroke-width="1.5"/>
+                  <path d="M35 165 Q95 162 120 75 Q135 28 150 75 Q175 162 235 165" fill="#cbd5e1" opacity="0.45" stroke="#64748b" stroke-width="2"/>
+                  <text x="135" y="185" text-anchor="middle" font-size="11" fill="#64748b">N(0, 1)</text>
+                  <path d="M115 165 Q180 160 205 95 Q228 45 250 95 Q275 160 315 165" fill="#1b365d" opacity="0.22" stroke="#1b365d" stroke-width="2.2"/>
+                  <text x="228" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#1b365d">N(μ, σ²)</text>
+                  <path d="M150 55 Q185 35 215 62" fill="none" stroke="#1b365d" stroke-width="2" marker-end="url(#arr13)"/>
+                  <text x="184" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="#1b365d">μ + σZ</text>
+                  <defs><marker id="arr13" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#1b365d"/></marker></defs>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Konvolusi 2D",
+        plainText: "Konvolusi 2D: U = P W_F + 1 b_c. Potongan patch diratakan menjadi baris matriks P, dikalikan matriks filter W_F. Zero-padding menjaga resolusi tetap H x W.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">02 · Landasan Teori</div>
+            <h2 class="slide-title">Konvolusi 2D sebagai Ekstraktor Fitur</h2>
+            <div class="title-rule"></div>
+            ${mathBox("U = P W_F + \\mathbf{1}_{N_{\\text{out}}} \\mathbf{b}_c \\in \\mathbb{R}^{N_{\\text{out}} \\times C_{\\text{out}}}")}
+            <div class="fig-wrap" style="flex:1;margin-top:1%;">
+              <img class="fig-img" src="presentasi_assets/fig_conv2d_padding.png" alt="Konvolusi 2D dan Zero-Padding" />
+            </div>
+          </div>`
+      },
+      {
+        title: "DNN dan Fungsi Aktivasi",
+        plainText: "DNN dan Fungsi Aktivasi: H^(l) = X^(l-1) W^(l) + 1 b^(l), X^(l) = f^(l)(H^(l)). ReLU pada seluruh hidden layer, Sigmoid pada output layer menghasilkan nilai pada (0, 1).",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">02 · Landasan Teori</div>
+            <h2 class="slide-title">DNN dan Fungsi Aktivasi</h2>
+            <div class="title-rule"></div>
+            ${mathBox("H^{(\\ell)} = X^{(\\ell-1)} W^{(\\ell)} + \\mathbf{1}_N \\mathbf{b}^{(\\ell)}, \\qquad X^{(\\ell)} = f^{(\\ell)}\\!\\left(H^{(\\ell)}\\right)")}
+            <div class="cols-2" style="flex:1;min-height:0;margin-top:1%;">
+              <div class="fig-wrap"><img class="fig-img" src="presentasi_assets/fig_arsitektur_dnn.png" alt="Arsitektur DNN" /></div>
+              <div class="fig-wrap"><img class="fig-img" src="presentasi_assets/fig_aktivasi_relu_sigmoid.png" alt="Aktivasi ReLU dan Sigmoid" /></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Weighted MSE dan Gradient Descent",
+        plainText: "Weighted MSE dan Gradient Descent: L_WMSE = (1/2N) sum w_i (y_i - yhat_i)^2 dan pembaruan theta_(t+1) = theta_t - eta dL/dtheta_t.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">02 · Landasan Teori</div>
+            <h2 class="slide-title">Weighted MSE dan Gradient Descent</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("\\mathcal{L}_{\\mathrm{WMSE}} = \\frac{1}{2N} \\sum_{i=1}^{N} w_i \\left(y_i - \\hat{y}_i\\right)^2")}
+                ${mathBox("\\theta_{t+1} = \\theta_t - \\eta \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\theta_t}")}
+                <div class="points" style="margin-top:1%;">
+                  <div class="point-row"><span class="point-dot"></span><span>Bobot sampel <em>w<sub>i</sub></em> menyeimbangkan kontribusi kelas, sementara parameter bergerak berlawanan arah gradien.</span></div>
+                </div>
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 320 220">
+                  <line x1="30" y1="185" x2="295" y2="185" stroke="#94a3b8" stroke-width="1.5"/>
+                  <line x1="30" y1="25" x2="30" y2="185" stroke="#94a3b8" stroke-width="1.5"/>
+                  <path d="M45 45 Q160 220 275 45" fill="none" stroke="#1b365d" stroke-width="2.5"/>
+                  <circle cx="80" cy="95" r="5" fill="#dc2626"/>
+                  <circle cx="115" cy="128" r="5" fill="#dc2626"/>
+                  <circle cx="160" cy="133" r="6" fill="#065f46"/>
+                  <path d="M84 100 L110 123" stroke="#dc2626" stroke-width="2" marker-end="url(#arr16)"/>
+                  <path d="M120 130 L152 133" stroke="#dc2626" stroke-width="2" marker-end="url(#arr16)"/>
+                  <text x="160" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">Minimum θ*</text>
+                  <text x="165" y="205" text-anchor="middle" font-size="11" fill="#64748b">Langkah −η ∂L/∂θ</text>
+                  <defs><marker id="arr16" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#dc2626"/></marker></defs>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Reparameterization Trick",
+        plainText: "Reparameterization Trick: W^(l) = M^(l) + Sigma^(l) * Z^(l), Z^(l)_{k,j} ~ N(0, 1). Memisahkan parameter terlatih dari sumber keacakan.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">02 · Landasan Teori</div>
+            <h2 class="slide-title">Reparameterization Trick</h2>
+            <div class="title-rule"></div>
+            ${mathBox("W^{(\\ell)} = M^{(\\ell)} + \\Sigma^{(\\ell)} \\odot Z^{(\\ell)}, \\qquad Z^{(\\ell)}_{k, j} \\stackrel{\\text{i.i.d.}}{\\sim} \\mathcal{N}(0, 1)")}
+            <div class="fig-wrap" style="flex:1;margin-top:1%;">
+              <img class="fig-img" src="presentasi_assets/fig_reparam_trick.png" alt="Reparameterization Trick" />
+            </div>
+          </div>`
+      },
+      {
+        title: "03 Model",
+        plainText: "03 Model",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner"><div class="divider-slide"><div class="divider-num">03</div><h2 class="divider-title">Model</h2></div></div>`
+      },
+      {
+        title: "Representasi Gambar dan Target",
+        plainText: "Representasi Gambar dan Target: I = I_raw/255 pada [0,1]^(HxWx3), dan Y_2D pada {0,1}^(HxW) dengan aturan bercabang ambang tau.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Representasi Gambar dan Target</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("I = \\frac{1}{255}\\,I_{\\text{raw}} \\in [0, 1]^{H \\times W \\times 3}")}
+                ${mathBox("y_{u, v} = \\begin{cases} 1, & G_{u, v} > \\tau \\\\ 0, & G_{u, v} \\le \\tau \\end{cases}")}
+                <div class="points" style="margin-top:1%;">
+                  <div class="point-row"><span class="point-dot"></span><span>Struktur kisi dua dimensi dipertahankan agar konteks tetangga dapat diproses konvolusi 2D.</span></div>
+                </div>
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 330 210">
+                  <rect x="30" y="55" width="90" height="90" rx="5" fill="#93c5fd" opacity="0.7" stroke="#1b365d" stroke-width="1.5"/>
+                  <rect x="44" y="41" width="90" height="90" rx="5" fill="#86efac" opacity="0.75" stroke="#1b365d" stroke-width="1.5"/>
+                  <rect x="58" y="27" width="90" height="90" rx="5" fill="#fca5a5" opacity="0.82" stroke="#1b365d" stroke-width="1.8"/>
+                  <text x="103" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">R · G · B</text>
+                  <text x="90" y="168" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">I ∈ [0,1]^(H×W×3)</text>
+                  <rect x="200" y="38" width="100" height="100" rx="5" fill="#111827" stroke="#1b365d" stroke-width="1.8"/>
+                  <circle cx="250" cy="88" r="26" fill="#ffffff"/>
+                  <text x="250" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#1b365d">1</text>
+                  <text x="250" y="168" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">Y_2D ∈ {0,1}^(H×W)</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Bobot Kelas",
+        plainText: "Bobot Kelas: w_0 = N/(2 N_0), w_1 = N/(2 N_1), dan aturan bercabang w_p untuk menyeimbangkan kontribusi kelas Background dan Object.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Bobot Kelas Invers-Frekuensi</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("w_0 = \\frac{N}{2 N_0}, \\qquad w_1 = \\frac{N}{2 N_1}")}
+                ${mathBox("w_p = \\begin{cases} w_1, & y_p = 1 \\\\ w_0, & y_p = 0 \\end{cases}")}
+                <div class="points" style="margin-top:1%;">
+                  <div class="point-row"><span class="point-dot"></span><span>Menyeimbangkan galat kelas mayoritas dan minoritas tanpa memecah piksel gambar.</span></div>
+                </div>
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 330 210">
+                  <text x="165" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">Penyeimbangan Kontribusi Kelas</text>
+                  <rect x="40" y="48" width="46" height="110" rx="4" fill="#94a3b8"/>
+                  <rect x="98" y="128" width="46" height="30" rx="4" fill="#dc2626"/>
+                  <text x="92" y="176" text-anchor="middle" font-size="10.5" fill="#64748b">Jumlah Piksel (N₀ ≫ N₁)</text>
+                  <path d="M158 102 L190 102" stroke="#1b365d" stroke-width="2" marker-end="url(#arr20)"/>
+                  <rect x="205" y="88" width="46" height="70" rx="4" fill="#1b365d"/>
+                  <rect x="263" y="88" width="46" height="70" rx="4" fill="#1b365d" opacity="0.75"/>
+                  <text x="257" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b365d">Kontribusi Terbobot Seimbang</text>
+                  <defs><marker id="arr20" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1b365d"/></marker></defs>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Ekstraksi Fitur Konvolusi 2D",
+        plainText: "Ekstraksi Fitur Konvolusi 2D: Matriks Patch P^(r) -> Filter W_F^(r) -> Fitur Spasial X_conv dengan U^(r) = P^(r) W_F^(r) + 1 b_c^(r) dan V^(r) = f_ReLU(U^(r)).",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Ekstraksi Fitur Konvolusi 2D</h2>
+            <div class="title-rule"></div>
+            ${mathBox("U^{(r)} = P^{(r)} W_F^{(r)} + \\mathbf{1}_{N_{\\text{img}}} \\mathbf{b}_c^{(r)}, \\qquad V^{(r)} = f_{\\mathrm{ReLU}}\\!\\left(U^{(r)}\\right)")}
+            <div class="svg-card" style="flex:1;margin-top:1.5%;">
+              <svg viewBox="0 0 720 170">
+                <rect x="20" y="30" width="145" height="100" rx="8" fill="#ffffff" stroke="#1b365d" stroke-width="2"/>
+                <text x="92" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#1b365d">Matriks Patch</text>
+                <text x="92" y="96" text-anchor="middle" font-size="13" fill="#64748b">P⁽ʳ⁾ ∈ ℝ^(N_img × k²C)</text>
+                <text x="190" y="86" text-anchor="middle" font-size="22" font-weight="700" fill="#1b365d">×</text>
+                <rect x="215" y="30" width="145" height="100" rx="8" fill="#ffffff" stroke="#1b365d" stroke-width="2"/>
+                <text x="287" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#1b365d">Bobot Filter</text>
+                <text x="287" y="96" text-anchor="middle" font-size="13" fill="#64748b">W_F⁽ʳ⁾ + bias b_c⁽ʳ⁾</text>
+                <text x="385" y="86" text-anchor="middle" font-size="22" font-weight="700" fill="#1b365d">→</text>
+                <rect x="410" y="30" width="125" height="100" rx="8" fill="#eef2f7" stroke="#1b365d" stroke-width="2"/>
+                <text x="472" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#1b365d">ReLU(U⁽ʳ⁾)</text>
+                <text x="472" y="96" text-anchor="middle" font-size="13" fill="#64748b">V⁽ʳ⁾ ≥ 0</text>
+                <text x="556" y="86" text-anchor="middle" font-size="22" font-weight="700" fill="#1b365d">→</text>
+                <rect x="578" y="30" width="122" height="100" rx="8" fill="#1b365d"/>
+                <text x="639" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">X_conv</text>
+                <text x="639" y="96" text-anchor="middle" font-size="12.5" fill="#cbd5e1">Masukan DNN</text>
+              </svg>
+            </div>
+          </div>`
+      },
+      {
+        title: "DNN Berbobot Normal",
+        plainText: "DNN Berbobot Normal: Masukan X^(0) = X_conv diproses L lapis DNN dengan W^(l) = M^(l) + Sigma^(l) * Z^(l), ReLU tersembunyi, Sigmoid keluaran, dan himpunan parameter Theta.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">DNN Berbobot Normal</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><span class="point-dot"></span><span>Masukan <em>X<sub>conv</sub></em> diteruskan ke DNN dengan <em>ReLU</em> pada lapisan tersembunyi dan <em>Sigmoid</em> pada keluaran.</span></div>
+                </div>
+                ${mathBox("W^{(\\ell)} = M^{(\\ell)} + \\Sigma^{(\\ell)} \\odot Z^{(\\ell)}")}
+                ${mathBox("\\Theta = \\left\\{ W_F^{(r)},\\; \\mathbf{b}_c^{(r)} \\right\\}_{r=1}^{L_{\\text{conv}}} \\cup \\left\\{ M^{(\\ell)},\\; \\Sigma^{(\\ell)},\\; \\mathbf{b}^{(\\ell)} \\right\\}_{\\ell=1}^{L}")}
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 320 210">
+                  <text x="160" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">Setiap Bobot Berdistribusi Normal</text>
+                  <circle cx="55" cy="70" r="14" fill="#eef2f7" stroke="#1b365d" stroke-width="2"/>
+                  <circle cx="55" cy="145" r="14" fill="#eef2f7" stroke="#1b365d" stroke-width="2"/>
+                  <circle cx="255" cy="108" r="16" fill="#1b365d"/>
+                  <line x1="69" y1="70" x2="239" y2="108" stroke="#64748b" stroke-width="1.8"/>
+                  <line x1="69" y1="145" x2="239" y2="108" stroke="#64748b" stroke-width="1.8"/>
+                  <rect x="118" y="42" width="76" height="36" rx="6" fill="#ffffff" stroke="#1b365d" stroke-width="1.5"/>
+                  <path d="M126 70 Q156 46 186 70" fill="none" stroke="#1b365d" stroke-width="2"/>
+                  <rect x="118" y="130" width="76" height="36" rx="6" fill="#ffffff" stroke="#1b365d" stroke-width="1.5"/>
+                  <path d="M126 158 Q156 134 186 158" fill="none" stroke="#1b365d" stroke-width="2"/>
+                  <text x="156" y="192" text-anchor="middle" font-size="11" fill="#64748b">w ~ N(μ, σ²) via M + Σ ⊙ Z</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Pembaruan Parameter",
+        plainText: "Pembaruan Parameter: Gradient Descent simultan untuk parameter konvolusi (W_F, b_c) dan DNN (M, Sigma, b). Sampel Z^(l) dibangkitkan satu kali per iterasi.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Alur Pelatihan & Pembaruan Parameter</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("\\theta_{t+1} = \\theta_t - \\eta \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\theta_t}")}
+                <div class="points" style="margin-top:2%;">
+                  <div class="point-row"><span class="point-dot"></span><span>Seluruh parameter konvolusi (<em>W<sub>F</sub></em>, <em>b<sub>c</sub></em>) dan DNN (<em>M</em>, <em>Σ</em>, <em>b</em>) diperbarui secara simultan.</span></div>
+                  <div class="point-row"><span class="point-dot"></span><span>Matriks acak <em>Z<sup>(ℓ)</sup></em> dibangkitkan satu kali per iterasi dan dipertahankan saat <em>backward propagation</em>.</span></div>
+                </div>
+              </div>
+              <div class="fig-wrap" style="height:100%;">
+                <img class="fig-img" src="presentasi_assets/fig_flowchart_pelatihan.png" alt="Diagram Alir Pelatihan" />
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Gradien Bagian DNN",
+        plainText: "Gradien Bagian DNN: Mulai dari dL/dH^(L) lalu dL/dM^(l) = dL/dW^(l) dan dL/dSigma^(l) = dL/dW^(l) * Z^(l) hingga gradien terhadap masukan DNN.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Gradien Bagian DNN</h2>
+            <div class="title-rule"></div>
+            ${mathBox("\\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial H^{(L)}} = \\frac{1}{N}\\,\\mathbf{w} \\odot (\\hat{Y} - Y) \\odot \\hat{Y} \\odot (\\mathbf{1}_N - \\hat{Y})")}
+            ${mathBox("\\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial M^{(\\ell)}} = \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial W^{(\\ell)}}, \\qquad \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\Sigma^{(\\ell)}} = \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial W^{(\\ell)}} \\odot Z^{(\\ell)}")}
+            <div class="svg-card" style="height:auto;padding:1.6%;margin-top:1%;">
+              <svg viewBox="0 0 680 65">
+                <rect x="20" y="12" width="145" height="40" rx="6" fill="#dc2626" opacity="0.12" stroke="#dc2626"/>
+                <text x="92" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#991b1b">∂L / ∂H⁽ᴸ⁾ (Sigmoid)</text>
+                <path d="M172 32 L212 32" stroke="#1b365d" stroke-width="2" marker-end="url(#arr24)"/>
+                <rect x="220" y="12" width="205" height="40" rx="6" fill="#ffffff" stroke="#1b365d"/>
+                <text x="322" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#1b365d">Rekursi Hidden (M⁽ˡ⁾, Σ⁽ˡ⁾, b⁽ˡ⁾)</text>
+                <path d="M432 32 L472 32" stroke="#1b365d" stroke-width="2" marker-end="url(#arr24)"/>
+                <rect x="480" y="12" width="180" height="40" rx="6" fill="#1b365d"/>
+                <text x="570" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">∂L / ∂X⁽⁰⁾ → Konvolusi 2D</text>
+                <defs><marker id="arr24" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1b365d"/></marker></defs>
+              </svg>
+            </div>
+          </div>`
+      },
+      {
+        title: "Gradien Lapisan Konvolusi 2D",
+        plainText: "Gradien Lapisan Konvolusi 2D: dL/dW_F = P^T dL/dU, dL/db_c = 1^T dL/dU, dL/dP = dL/dU W_F^T, lalu diakumulasikan ke posisi piksel asal.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Gradien Lapisan Konvolusi 2D</h2>
+            <div class="title-rule"></div>
+            ${mathBox("\\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial W_F^{(r)}} = \\left(P^{(r)}\\right)^T \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial U^{(r)}}, \\qquad \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\mathbf{b}_c^{(r)}} = \\mathbf{1}_{N_{\\text{img}}}^T \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial U^{(r)}}")}
+            ${mathBox("\\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial P^{(r)}} = \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial U^{(r)}} \\left(W_F^{(r)}\\right)^T")}
+            <div class="svg-card" style="height:auto;padding:1.6%;margin-top:1%;">
+              <svg viewBox="0 0 680 65">
+                <rect x="20" y="12" width="165" height="40" rx="6" fill="#ffffff" stroke="#1b365d"/>
+                <text x="102" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#1b365d">∂L / ∂V⁽ʳ⁾ → ∂L / ∂U⁽ʳ⁾</text>
+                <path d="M192 32 L232 32" stroke="#1b365d" stroke-width="2" marker-end="url(#arr25)"/>
+                <rect x="240" y="12" width="190" height="40" rx="6" fill="#eef2f7" stroke="#1b365d"/>
+                <text x="335" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#1b365d">Gradien W_F⁽ʳ⁾, b_c⁽ʳ⁾, P⁽ʳ⁾</text>
+                <path d="M438 32 L478 32" stroke="#1b365d" stroke-width="2" marker-end="url(#arr25)"/>
+                <rect x="486" y="12" width="174" height="40" rx="6" fill="#1b365d"/>
+                <text x="573" y="36" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Akumulasi Patch → ∂L/∂V⁽ʳ⁻¹⁾</text>
+                <defs><marker id="arr25" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1b365d"/></marker></defs>
+              </svg>
+            </div>
+          </div>`
+      },
+      {
+        title: "Prediksi dengan S Sampel",
+        plainText: "Prediksi dengan S Sampel: Lapisan konvolusi 2D dievaluasi satu kali per gambar uji. Bagian DNN dijalankan S kali dengan sampel acak Z^(l, s) untuk menghitung rata-rata dan simpangan baku sampel.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Alur Prediksi Berbasis <em>S</em> Sampel</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                <div class="points">
+                  <div class="point-row"><span class="point-dot"></span><span>Lapisan konvolusi 2D deterministik cukup dievaluasi <strong>satu kali</strong> per gambar uji untuk menghasilkan <em>X<sub>conv,*</sub></em>.</span></div>
+                  <div class="point-row"><span class="point-dot"></span><span>Bagian DNN berbobot Normal dijalankan <em>S</em> kali dengan sampel acak <em>Z<sup>(ℓ, s)</sup></em>.</span></div>
+                </div>
+                ${mathBox("\\bar{\\hat{y}}_p = \\frac{1}{S} \\sum_{s=1}^{S} \\hat{y}_p^{(s)}, \\qquad s_{\\hat{y}, p} = \\sqrt{\\frac{1}{S - 1} \\sum_{s=1}^{S} \\left(\\hat{y}_p^{(s)} - \\bar{\\hat{y}}_p\\right)^2}")}
+              </div>
+              <div class="fig-wrap" style="height:100%;">
+                <img class="fig-img" src="presentasi_assets/fig_flowchart_prediksi.png" alt="Diagram Alir Prediksi" />
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Pita Ketidakpastian",
+        plainText: "Pita Ketidakpastian: Dibentuk secara non-parametrik menggunakan persentil empiris P_{q, p} (contoh pita 95% [P_{2.5}, P_{97.5}]).",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Pita Ketidakpastian Persentil</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("P_{q, p} = \\begin{cases} u_1, & m < 1 \\\\ u_m + d\\,(u_{m+1} - u_m), & 1 \\le m < S \\\\ u_S, & m \\ge S \\end{cases}")}
+                ${mathBox("\\text{Pita }(1-\\alpha)\\times 100\\%:\\; \\left[ P_{100\\alpha/2,\\, p},\\; P_{100(1-\\alpha/2),\\, p} \\right]")}
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 330 210">
+                  <text x="165" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1b365d">Pita Persentil Non-Parametrik (Contoh 95%)</text>
+                  <line x1="25" y1="162" x2="305" y2="162" stroke="#94a3b8" stroke-width="1.5"/>
+                  <path d="M40 162 Q95 150 135 58 Q165 36 205 110 Q245 156 290 162 Z" fill="#cbd5e1" opacity="0.45" stroke="#64748b" stroke-width="1.5"/>
+                  <path d="M85 162 L85 132 Q125 90 135 58 Q165 36 205 110 Q225 142 245 152 L245 162 Z" fill="#1b365d" opacity="0.22"/>
+                  <line x1="85" y1="125" x2="85" y2="168" stroke="#1b365d" stroke-width="2" stroke-dasharray="3 3"/>
+                  <line x1="152" y1="44" x2="152" y2="168" stroke="#065f46" stroke-width="2"/>
+                  <line x1="245" y1="145" x2="245" y2="168" stroke="#1b365d" stroke-width="2" stroke-dasharray="3 3"/>
+                  <text x="85" y="184" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b365d">P₂,₅</text>
+                  <text x="152" y="184" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">P₅₀</text>
+                  <text x="245" y="184" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b365d">P₉₇,₅</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Keputusan Segmentasi",
+        plainText: "Keputusan Segmentasi: Aturan bercabang c_hat_p dengan ambang batas gamma (umumnya 0,5) membentuk peta segmentasi biner C_hat dan peta ketidakpastian lokal U.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Keputusan Segmentasi</h2>
+            <div class="title-rule"></div>
+            <div class="split-55-45">
+              <div>
+                ${mathBox("\\hat{c}_p = \\begin{cases} 1, & \\bar{\\hat{y}}_p \\ge \\gamma \\\\ 0, & \\bar{\\hat{y}}_p < \\gamma \\end{cases}")}
+                <div class="points" style="margin-top:2%;">
+                  <div class="point-row"><span class="point-dot"></span><span>Indeks piksel dikembalikan ke koordinat spasial untuk membentuk peta segmentasi 2D <em>Ĉ</em> dan peta ketidakpastian lokal <em>U</em>.</span></div>
+                </div>
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 330 210">
+                  <rect x="20" y="38" width="90" height="90" rx="6" fill="#64748b" stroke="#1b365d" stroke-width="1.5"/>
+                  <ellipse cx="65" cy="83" rx="26" ry="20" fill="#e2e8f0"/>
+                  <text x="65" y="148" text-anchor="middle" font-size="11" font-weight="700" fill="#1b365d">Rata-rata ŷ̄_p</text>
+                  <path d="M120 83 L165 83" stroke="#1b365d" stroke-width="2" marker-end="url(#arr28)"/>
+                  <text x="142" y="72" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b365d">≥ γ</text>
+                  <rect x="176" y="20" width="66" height="66" rx="5" fill="#111827" stroke="#1b365d" stroke-width="1.5"/>
+                  <ellipse cx="209" cy="53" rx="18" ry="14" fill="#ffffff"/>
+                  <text x="278" y="57" font-size="11" font-weight="700" fill="#1b365d">Peta Ĉ ∈ {0,1}</text>
+                  <rect x="176" y="106" width="66" height="66" rx="5" fill="#f8fafc" stroke="#1b365d" stroke-width="1.5"/>
+                  <ellipse cx="209" cy="139" rx="18" ry="14" fill="none" stroke="#dc2626" stroke-width="3.5"/>
+                  <text x="278" y="143" font-size="11" font-weight="700" fill="#1b365d">Peta U (s_ŷ,p)</text>
+                  <defs><marker id="arr28" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1b365d"/></marker></defs>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Metrik Segmentasi",
+        plainText: "Metrik Segmentasi: Berbasis cacah TP, TN, FP, FN (kardinalitas himpunan): TC-FG, TC-BG, Dice-FG, Accuracy, Precision-FG, Recall-FG.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Metrik Evaluasi Segmentasi</h2>
+            <div class="title-rule"></div>
+            <div class="split-60-40">
+              <div>
+                <div class="cols-2" style="gap:12px;">
+                  <div class="card"><div class="card-label">TC-FG & TC-BG (IoU)</div><div class="card-body">Irisan terhadap gabungan kelas objek dan latar belakang.</div></div>
+                  <div class="card"><div class="card-label">Dice-FG & Accuracy</div><div class="card-body">Kesamaan area objek serta akurasi keseluruhan piksel.</div></div>
+                </div>
+                ${mathBox("\\mathrm{TC\\text{-}FG} = \\frac{\\mathrm{TP}}{\\mathrm{TP} + \\mathrm{FP} + \\mathrm{FN}}, \\qquad \\mathrm{Dice\\text{-}FG} = \\frac{2\\,\\mathrm{TP}}{2\\,\\mathrm{TP} + \\mathrm{FP} + \\mathrm{FN}}")}
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 260 210">
+                  <text x="130" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">Matriks Kebingungan</text>
+                  <rect x="45" y="38" width="85" height="68" fill="#dcfce7" stroke="#1b365d"/>
+                  <text x="87" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#065f46">TP</text>
+                  <rect x="130" y="38" width="85" height="68" fill="#fee2e2" stroke="#1b365d"/>
+                  <text x="172" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#991b1b">FN</text>
+                  <rect x="45" y="106" width="85" height="68" fill="#fef3c7" stroke="#1b365d"/>
+                  <text x="87" y="144" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">FP</text>
+                  <rect x="130" y="106" width="85" height="68" fill="#e0f2fe" stroke="#1b365d"/>
+                  <text x="172" y="144" text-anchor="middle" font-size="14" font-weight="700" fill="#1b365d">TN</text>
+                  <text x="130" y="196" text-anchor="middle" font-size="10.5" fill="#64748b">Cacah kardinalitas himpunan piksel</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Metrik Ketidakpastian",
+        plainText: "Metrik Ketidakpastian: Rata-rata simpangan baku prediksi dan rata-rata lebar pita persentil pada gambar uji.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">03 · Model</div>
+            <h2 class="slide-title">Metrik Evaluasi Ketidakpastian</h2>
+            <div class="title-rule"></div>
+            <div class="split-60-40">
+              <div>
+                ${mathBox("\\bar{s}_{\\hat{y}} = \\frac{1}{N_{\\text{img}}} \\sum_{p=1}^{N_{\\text{img}}} s_{\\hat{y}, p}")}
+                ${mathBox("\\overline{\\mathrm{Lebar}}_{1-\\alpha} = \\frac{1}{N_{\\text{img}}} \\sum_{p=1}^{N_{\\text{img}}} \\left( P_{100(1-\\alpha/2),\\, p} - P_{100\\alpha/2,\\, p} \\right)")}
+              </div>
+              <div class="svg-card">
+                <svg viewBox="0 0 260 210">
+                  <text x="130" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">Piksel Yakin vs. Piksel Ambigu</text>
+                  <line x1="75" y1="55" x2="75" y2="155" stroke="#cbd5e1" stroke-width="2"/>
+                  <rect x="65" y="65" width="20" height="24" rx="4" fill="#1b365d" opacity="0.75"/>
+                  <circle cx="75" cy="77" r="4" fill="#ffffff"/>
+                  <text x="75" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b365d">Pita Sempit</text>
+                  <text x="75" y="191" text-anchor="middle" font-size="9.5" fill="#64748b">(Interior Objek)</text>
+                  <line x1="185" y1="55" x2="185" y2="155" stroke="#cbd5e1" stroke-width="2"/>
+                  <rect x="175" y="65" width="20" height="82" rx="4" fill="#dc2626" opacity="0.6"/>
+                  <circle cx="185" cy="106" r="4" fill="#ffffff"/>
+                  <text x="185" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">Pita Lebar</text>
+                  <text x="185" y="191" text-anchor="middle" font-size="9.5" fill="#64748b">(Batas Tepi)</text>
+                </svg>
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        title: "04 Rencana Kerja",
+        plainText: "04 Rencana Kerja",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner"><div class="divider-slide"><div class="divider-num">04</div><h2 class="divider-title">Rencana Kerja</h2></div></div>`
+      },
+      {
+        title: "Rencana Menuju Seminar Tugas Akhir II",
+        plainText: "Rencana Menuju Seminar TA II: 1. Eksperimen variasi arsitektur (konvolusi 2D dan DNN), 2. Pengujian dan visualisasi, 3. Analisis hasil, 4. Penulisan Bab IV-V dan Seminar TA II.",
+        render: () => `
+          <div class="top-bar"></div>
+          <div class="slide-inner top-align">
+            <div class="section-tag">04 · Rencana Kerja</div>
+            <h2 class="slide-title">Rencana Menuju Seminar Tugas Akhir II</h2>
+            <div class="title-rule"></div>
+            <div class="timeline">
+              <div class="tl-step"><div class="tl-num">1</div><div class="tl-title">Eksperimen Variasi</div><div class="tl-desc">Membandingkan variasi jumlah lapisan &amp; ukuran kernel konvolusi 2D serta arsitektur DNN.</div></div>
+              <div class="tl-step"><div class="tl-num">2</div><div class="tl-title">Pengujian &amp; Visualisasi</div><div class="tl-desc">Evaluasi metrik segmentasi, peta segmentasi biner, peta ketidakpastian, dan pita persentil.</div></div>
+              <div class="tl-step"><div class="tl-num">3</div><div class="tl-title">Analisis Hasil</div><div class="tl-desc">Mengkaji pengaruh variasi arsitektur terhadap akurasi dan perilaku ketidakpastian.</div></div>
+              <div class="tl-step"><div class="tl-num">4</div><div class="tl-title">Penulisan &amp; Seminar</div><div class="tl-desc">Menyusun Bab IV–V, finalisasi naskah skripsi, dan Seminar Tugas Akhir II.</div></div>
+            </div>
+          </div>`
+      },
+      {
+        title: "Terima Kasih",
+        plainText: "Terima Kasih — Pertanyaan dan Diskusi — Gulit Radian Wiyarno (10123033)",
+        render: () => `
+          <div class="left-bar"></div>
+          <div class="slide-inner">
+            <h1 class="cover-title" style="margin-bottom:1.5%;">Terima Kasih</h1>
+            <div class="divider"></div>
+            <div class="cover-sub">Pertanyaan dan Diskusi</div>
+            <div class="cover-meta">Gulit Radian Wiyarno · NIM 10123033<br>Program Studi Sarjana Matematika · FMIPA · ITB</div>
+          </div>`
+      }
+    ];
+
+    let current = 0;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1500);
+    }
+
+    async function copyStr(s) {
+      try {
+        await navigator.clipboard.writeText(s);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = s;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      showToast("Tersalin ke clipboard");
+    }
+
+    function renderSlide() {
+      const s = SLIDES[current];
+      const frame = document.getElementById("slideFrame");
+      frame.innerHTML = s.render() + `<div class="page-num">${current + 1} / ${SLIDES.length}</div>`;
+      document.getElementById("counter").textContent = `${current + 1} / ${SLIDES.length}`;
+      document.getElementById("prevBtn").disabled = current === 0;
+      document.getElementById("nextBtn").disabled = current === SLIDES.length - 1;
+
+      frame.querySelectorAll(".math-box").forEach(box => {
+        const tex = box.dataset.tex;
+        const slot = box.querySelector(".katex-slot");
+        if (window.katex) {
+          window.katex.render(tex, slot, { displayMode: true, throwOnError: false });
+        } else {
+          slot.textContent = tex;
+        }
+        box.querySelector(".copy-tex-btn").addEventListener("click", () => copyStr(tex));
+      });
+    }
+
+    function renderGrid() {
+      const el = document.getElementById("gridItems");
+      el.innerHTML = SLIDES.map((s, idx) => `
+        <div class="grid-card ${idx === current ? "active" : ""}" data-idx="${idx}">
+          <div class="grid-card-num">${idx + 1} / ${SLIDES.length}</div>
+          <div class="grid-card-title">${s.title}</div>
+        </div>
+      `).join("");
+      el.querySelectorAll(".grid-card").forEach(c => {
+        c.addEventListener("click", () => {
+          current = Number(c.dataset.idx);
+          document.getElementById("gridModal").classList.remove("open");
+          renderSlide();
+        });
+      });
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      if (current > 0) { current--; renderSlide(); }
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (current < SLIDES.length - 1) { current++; renderSlide(); }
+    });
+    document.getElementById("copySlideBtn").addEventListener("click", () => {
+      copyStr(SLIDES[current].plainText);
+    });
+    document.getElementById("gridBtn").addEventListener("click", () => {
+      renderGrid();
+      document.getElementById("gridModal").classList.add("open");
+    });
+    document.getElementById("closeGridBtn").addEventListener("click", () => {
+      document.getElementById("gridModal").classList.remove("open");
+    });
+    document.getElementById("fsBtn").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      document.body.classList.toggle("fs", !!document.fullscreenElement);
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        document.getElementById("gridModal").classList.remove("open");
+        return;
+      }
+      if (e.key === "g" || e.key === "G") {
+        renderGrid();
+        document.getElementById("gridModal").classList.toggle("open");
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        document.getElementById("fsBtn").click();
+        return;
+      }
+      if (document.getElementById("gridModal").classList.contains("open")) return;
+      if ((e.key === "ArrowRight" || e.key === " ") && current < SLIDES.length - 1) {
+        e.preventDefault();
+        current++;
+        renderSlide();
+      } else if (e.key === "ArrowLeft" && current > 0) {
+        current--;
+        renderSlide();
+      }
+    });
+
+    window.addEventListener("load", renderSlide);
+  </script>
+</body>
+</html>

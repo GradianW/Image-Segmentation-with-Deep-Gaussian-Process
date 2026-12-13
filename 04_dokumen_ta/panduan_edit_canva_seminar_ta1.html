@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panduan Edit Canva Interaktif — Seminar Tugas Akhir I</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1f2937;
+      --muted: #64748b;
+      --navy: #1b365d;
+      --navy-light: #eef2f7;
+      --ok-bg: #ecfdf5;
+      --ok-fg: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-fg: #92400e;
+      --tex-bg: #eff6ff;
+      --tex-fg: #1e40af;
+      --both-bg: #fef2f2;
+      --both-fg: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--navy);
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+    .progress-bar {
+      width: 130px;
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--navy);
+      transition: width 0.2s ease;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .btn-primary:hover { background: #142947; }
+    .btn-sm { padding: 4px 9px; font-size: 11.5px; }
+    .filters {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .filter-pill.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      min-height: 0;
+    }
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .slide-item {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .slide-item:hover { background: #f8fafc; }
+    .slide-item.active {
+      background: var(--navy-light);
+      border-color: #cbd5e1;
+    }
+    .slide-item-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+    }
+    .slide-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--navy);
+      background: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .slide-item.active .slide-num {
+      background: var(--navy);
+      color: #ffffff;
+    }
+    .slide-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge-teks { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-latex { background: var(--tex-bg); color: var(--tex-fg); }
+    .badge-both { background: var(--both-bg); color: var(--both-fg); }
+    .done-dot {
+      color: var(--ok-fg);
+      font-weight: 700;
+      font-size: 12px;
+      margin-left: 3px;
+    }
+    main {
+      overflow-y: auto;
+      padding: 20px 24px 36px;
+    }
+    .detail-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .detail-top h2 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--navy);
+    }
+    .detail-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .done-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .done-toggle.checked {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      border-color: #a7f3d0;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--navy);
+      margin: 0;
+    }
+    .canva-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .issue-box {
+      margin-top: 10px;
+      background: #fef2f2;
+      border-left: 3px solid #dc2626;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #7f1d1d;
+      border-radius: 0 6px 6px 0;
+    }
+    .rec-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      background: #ffffff;
+    }
+    .rec-item:last-child { margin-bottom: 0; }
+    .rec-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .rec-text {
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .latex-card {
+      margin-bottom: 14px;
+    }
+    .latex-block {
+      border: 1px solid #dbeafe;
+      background: #f8fbff;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .latex-block:last-child { margin-bottom: 0; }
+    .latex-where {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .katex-preview {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 8px;
+      overflow-x: auto;
+      text-align: center;
+      min-height: 46px;
+    }
+    .latex-textarea {
+      width: 100%;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      resize: vertical;
+      min-height: 52px;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .latex-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .notes-area {
+      width: 100%;
+      min-height: 68px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { max-height: 240px; border-right: none; border-bottom: 1px solid var(--border); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Panduan Edit Manual Canva — Seminar Tugas Akhir I</h1>
+      <p>Sinkronisasi 33 Slide (Desain ID: <code>DAHdWwy8YoA</code>) dengan Buku Skripsi (Bab I–III)</p>
+    </div>
+    <div class="header-actions">
+      <div class="progress-wrap">
+        <span id="progressText">0 / 33 selesai</span>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <a class="btn btn-primary" href="https://canva.link/vqnpvadfadt46fd" target="_blank" rel="noopener">Buka Desain Canva</a>
+    </div>
+  </header>
+
+  <div class="filters">
+    <button class="filter-pill active" data-filter="all">Semua (33)</button>
+    <button class="filter-pill" data-filter="rev">Perlu Revisi</button>
+    <button class="filter-pill" data-filter="latex">Ada LaTeX</button>
+    <button class="filter-pill" data-filter="todo">Belum Selesai</button>
+    <button class="filter-pill" data-filter="done">Selesai</button>
+    <span style="margin-left:auto;font-size:11.5px;color:var(--muted);">Tips: Gunakan panah kiri/kanan pada keyboard untuk pindah slide</span>
+  </div>
+
+  <div class="layout">
+    <aside id="slideList"></aside>
+    <main id="slideDetail"></main>
+  </div>
+
+  <div class="toast" id="toast">Tersalin ke clipboard</div>
+
+  <script>
+    const SLIDES = [
+      {
+        id: 1,
+        section: "Pembukaan",
+        title: "Sampul (Judul, Identitas, & Pembimbing)",
+        status: "ok",
+        canvaNow: "Segmentasi Gambar Menggunakan Deep Neural Network dengan Bobot Berdistribusi Normal\nSeminar Tugas Akhir I · Program Studi Sarjana Matematika · FMIPA · ITB\nGulit Radian Wiyarno · NIM 10123033\nPembimbing Pertama: Prof. Sapto Wahyu Indratno, S.Si., M.Sc., Ph.D.\nPembimbing Kedua: Maharani Ahsani Ummi, S.Si., M.Si., M.Sc., Ph.D.\n1 / 33",
+        issues: "",
+        recommended: [
+          { label: "Status", text: "Sudah disimpan permanen ke Canva dan sesuai dengan sampul buku skripsi." }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 2,
+        section: "Pembukaan",
+        title: "Agenda",
+        status: "ok",
+        canvaNow: "01 Pendahuluan · 02 Landasan Teori · 03 Model · 04 Rencana Kerja\n2 / 33",
+        issues: "",
+        recommended: [{ label: "Status", text: "Sudah sesuai." }],
+        latexBlocks: []
+      },
+      {
+        id: 3,
+        section: "01 Pendahuluan",
+        title: "Pemisah: 01 Pendahuluan",
+        status: "ok",
+        canvaNow: "01 Pendahuluan\n3 / 33",
+        issues: "",
+        recommended: [{ label: "Status", text: "Sudah sesuai." }],
+        latexBlocks: []
+      },
+      {
+        id: 4,
+        section: "01 Pendahuluan",
+        title: "Segmentasi Gambar Biner",
+        status: "teks",
+        canvaNow: "Masukan: Citra digital dengan intensitas piksel sebagai representasi objek dan latar.\nKeluaran: Label biner tiap piksel: 1 untuk objek, 0 untuk latar.\nTujuan: Memisahkan wilayah objek secara akurat pada seluruh citra.",
+        issues: "Masih memakai kata \"Citra\" (di buku skripsi harus memakai kata \"gambar\").",
+        recommended: [
+          { label: "Masukan", text: "Gambar digital dengan intensitas warna piksel sebagai representasi objek dan latar belakang." },
+          { label: "Keluaran", text: "Label biner tiap piksel: 1 untuk objek, 0 untuk latar belakang." },
+          { label: "Tujuan", text: "Memisahkan wilayah objek secara akurat pada seluruh gambar." }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 5,
+        section: "01 Pendahuluan",
+        title: "Keterbatasan DNN Konvensional",
+        status: "latex",
+        canvaNow: "Bobot deterministik menghasilkan satu prediksi tanpa ukuran keyakinan.\nKetidakpastian data dan parameter tidak terwakili secara eksplisit.\nŷ = f(x; w) — Satu set bobot w -> satu keluaran prediksi.",
+        issues: "Rumus ŷ = f(x; w) masih berupa teks biasa.",
+        recommended: [
+          { label: "Poin ringkas (sesuai Latar Belakang)", text: "Bobot bernilai tetap menghasilkan prediksi titik tunggal tanpa ukuran keraguan, sehingga cenderung terlalu percaya diri pada area ambigu dan batas tepi objek." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"ŷ = f(x; w)\"",
+            latex: "\\hat{y} = f(\\mathbf{x};\\, \\mathbf{w})"
+          }
+        ]
+      },
+      {
+        id: 6,
+        section: "01 Pendahuluan",
+        title: "Keterbatasan Masukan Satu Piksel",
+        status: "latex",
+        canvaNow: "Nilai satu piksel mengabaikan struktur spasial di sekitarnya.\nPiksel dengan intensitas mirip dapat berasal dari kelas berbeda.\nxᵢ ≠ konteks lokal — Fitur lingkungan diperlukan untuk membedakan batas dan tekstur.",
+        issues: "Notasi xᵢ ≠ konteks lokal masih berupa teks biasa.",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Informasi piksel tetangga diperlukan untuk membedakan batas tepi objek dan kemiripan warna." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"xᵢ ≠ konteks lokal\"",
+            latex: "\\mathbf{x}_p \\neq \\text{konteks lokal}"
+          }
+        ]
+      },
+      {
+        id: 7,
+        section: "01 Pendahuluan",
+        title: "Pendekatan yang Diusulkan",
+        status: "ok",
+        canvaNow: "Gambar -> Konvolusi 2D -> DNN Bobot Normal -> Segmentasi + Ketidakpastian",
+        issues: "",
+        recommended: [{ label: "Status", text: "Alur sudah sangat tepat dan sesuai dengan skripsi." }],
+        latexBlocks: []
+      },
+      {
+        id: 8,
+        section: "01 Pendahuluan",
+        title: "Rumusan Masalah",
+        status: "teks",
+        canvaNow: "01 Bagaimana membangun model segmentasi yang memanfaatkan konteks spasial citra?\n02 Bagaimana mengestimasi ketidakpastian prediksi melalui bobot berdistribusi normal?",
+        issues: "Memakai kata \"citra\" dan belum memuat poin ke-3 tentang kinerja & variasi arsitektur.",
+        recommended: [
+          { label: "Poin 01", text: "Bagaimana merumuskan model lapisan konvolusi 2D dan DNN berbobot Normal beserta forward dan backward propagation end-to-end?" },
+          { label: "Poin 02", text: "Bagaimana merumuskan prosedur prediksi berbasis sampel acak Z, estimasi ketidakpastian, dan aturan keputusan segmentasi?" },
+          { label: "Poin 03", text: "Bagaimana kinerja segmentasi gambar dan karakteristik ketidakpastian model pada variasi arsitektur konvolusi 2D dan DNN?" }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 9,
+        section: "01 Pendahuluan",
+        title: "Tujuan Penelitian",
+        status: "teks",
+        canvaNow: "Merumuskan model segmentasi berbasis fitur konvolusi 2D dan DNN berbobot normal.\nMenghasilkan peta segmentasi sekaligus pita ketidakpastian prediksi.\nMengevaluasi kinerja segmentasi dan kualitas estimasi ketidakpastian.",
+        issues: "Poin 3 sebaiknya mencantumkan evaluasi pengaruh variasi arsitektur konvolusi 2D dan DNN.",
+        recommended: [
+          { label: "Poin 03 (revisi)", text: "Mengevaluasi kinerja segmentasi gambar dan karakteristik ketidakpastian pada variasi jumlah lapisan serta ukuran kernel konvolusi 2D dan arsitektur DNN." }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 10,
+        section: "01 Pendahuluan",
+        title: "Batasan Masalah: Komponen Tetap",
+        status: "teks",
+        canvaNow: "Tugas: Segmentasi gambar biner pada data berlabel.\nArsitektur: Satu lapisan konvolusi 2D diikuti jaringan saraf penuh.\nOptimisasi: Weighted MSE dan gradient descent.",
+        issues: "Tertulis \"Satu lapisan konvolusi 2D\" — seharusnya tumpukan lapisan konvolusi 2D tanpa pooling (bisa lebih dari 1 lapisan), dengan ReLU tersembunyi dan Sigmoid keluaran.",
+        recommended: [
+          { label: "Arsitektur tetap", text: "Tumpukan lapisan konvolusi 2D tanpa pooling (stride 1, zero-padding penjaga resolusi, filter deterministik) diikuti DNN berbobot Normal." },
+          { label: "Aktivasi & Optimisasi tetap", text: "Aktivasi ReLU pada seluruh hidden layer, Sigmoid pada output layer, fungsi objektif Weighted MSE, Gradient Descent, dan sampel acak Z." }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 11,
+        section: "01 Pendahuluan",
+        title: "Batasan Masalah: Komponen Variasi",
+        status: "teks",
+        canvaNow: "Hiperparameter: Ukuran kernel, jumlah neuron, laju pembelajaran, dan banyak sampel S.\nSkenario Data: Proporsi kelas, tingkat noise, dan kompleksitas pola objek.",
+        issues: "Tidak sesuai rencana variasi penelitianmu (kamu tidak memvariasikan noise, laju pembelajaran, atau S).",
+        recommended: [
+          { label: "Variasi Lapisan Konvolusi 2D", text: "Jumlah lapisan konvolusi dan ukuran kernel." },
+          { label: "Variasi Bagian DNN", text: "Jumlah lapisan dan jumlah neuron pada setiap hidden layer." }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 12,
+        section: "02 Landasan Teori",
+        title: "Pemisah: 02 Landasan Teori",
+        status: "ok",
+        canvaNow: "02 Landasan Teori\n12 / 33",
+        issues: "",
+        recommended: [{ label: "Status", text: "Sudah sesuai." }],
+        latexBlocks: []
+      },
+      {
+        id: 13,
+        section: "02 Landasan Teori",
+        title: "Distribusi Normal",
+        status: "both",
+        canvaNow: "w ~ 𝒩(μ, σ²)\nμ menentukan pusat distribusi; σ mengukur penyebaran dan ketidakpastian bobot.",
+        issues: "Di Bab II.1 (Opsi 1), yang ditekankan adalah peubah acak Normal X, Normal Baku Z, dan hubungan transformasi linier X = μ + σZ.",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Sifat simetri Normal Baku (−Z terdistribusi sama dengan Z) menjamin transformasi linier tetap sah baik untuk σ > 0 maupun σ < 0." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"w ~ 𝒩(μ, σ²)\"",
+            latex: "X \\sim \\mathcal{N}(\\mu, \\sigma^2), \\qquad X = \\mu + \\sigma Z \\quad (Z \\sim \\mathcal{N}(0, 1))"
+          }
+        ]
+      },
+      {
+        id: 14,
+        section: "02 Landasan Teori",
+        title: "Konvolusi 2D",
+        status: "both",
+        canvaNow: "zᵢⱼ = Σₐ Σᵦ Kₐᵦ · Xᵢ₊ₐ,ⱼ₊ᵦ\nKernel K mengekstraksi pola lokal seperti tepi, tekstur, dan bentuk.",
+        issues: "Notasi di Canva memakai indeks skalar K dan X. Di Bab II.2, Persamaan (II.1) sudah memakai bentuk matriks patch P dan matriks bobot filter W_F.",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Potongan lokal (patch) diratakan menjadi baris matriks P, lalu dikalikan dengan matriks filter W_F. Zero-padding menjaga ukuran keluaran tetap H × W." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"zᵢⱼ = Σₐ Σᵦ Kₐᵦ · Xᵢ₊ₐ,ⱼ₊ᵦ\"",
+            latex: "U = P W_F + \\mathbf{1}_{N_{\\text{out}}} \\mathbf{b}_c"
+          }
+        ]
+      },
+      {
+        id: 15,
+        section: "02 Landasan Teori",
+        title: "DNN dan Fungsi Aktivasi",
+        status: "both",
+        canvaNow: "h⁽ˡ⁾ = φ(W⁽ˡ⁾h⁽ˡ⁻¹⁾ + b⁽ˡ⁾)\nTransformasi berlapis membentuk representasi nonlinier dari fitur konvolusi.\nAktivasi sigmoid pada keluaran memetakan prediksi ke interval [0, 1].",
+        issues: "Notasi matriks pada Bab II.3 memakai X^(ℓ) (bukan h^(ℓ)) dan interval keluaran Sigmoid adalah (0, 1).",
+        recommended: [
+          { label: "Keterangan fungsi aktivasi", text: "ReLU digunakan pada seluruh lapisan tersembunyi (konvolusi 2D dan DNN), sedangkan Sigmoid pada lapisan keluaran memetakan hasil ke (0, 1)." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"h⁽ˡ⁾ = φ(W⁽ˡ⁾h⁽ˡ⁻¹⁾ + b⁽ˡ⁾)\"",
+            latex: "H^{(\\ell)} = X^{(\\ell-1)} W^{(\\ell)} + \\mathbf{1}_N \\mathbf{b}^{(\\ell)}, \\qquad X^{(\\ell)} = f^{(\\ell)}\\!\\left(H^{(\\ell)}\\right)"
+          }
+        ]
+      },
+      {
+        id: 16,
+        section: "02 Landasan Teori",
+        title: "Weighted MSE dan Gradient Descent",
+        status: "both",
+        canvaNow: "L = (1/N) Σᵢ αᵧᵢ (yᵢ − ŷᵢ)²\nBobot kelas α mengurangi dominasi kelas mayoritas.\nParameter diperbarui berlawanan arah dengan gradien kerugian.",
+        issues: "Rumus di Canva memakai 1/N dan αᵧᵢ; di buku skripsi memakai 1/(2N) dan wᵢ.",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Bobot sampel wᵢ menyeimbangkan kontribusi kelas, dan parameter diperbarui berlawanan arah gradien menggunakan Gradient Descent." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"L = (1/N) Σᵢ αᵧᵢ (yᵢ − ŷᵢ)²\"",
+            latex: "\\mathcal{L}_{\\mathrm{WMSE}} = \\frac{1}{2N} \\sum_{i=1}^{N} w_i \\left(y_i - \\hat{y}_i\\right)^2"
+          },
+          {
+            where: "Tambahkan aturan Gradient Descent di bawahnya (opsional)",
+            latex: "\\theta_{t+1} = \\theta_t - \\eta \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\theta_t}"
+          }
+        ]
+      },
+      {
+        id: 17,
+        section: "02 Landasan Teori",
+        title: "Reparameterization Trick",
+        status: "latex",
+        canvaNow: "w = μ + σ ⊙ ε, ε ~ 𝒩(0, I)\nSampling dipisahkan dari parameter agar gradien terhadap μ dan σ dapat dihitung.",
+        issues: "Di buku skripsi memakai notasi matriks W^(ℓ), M^(ℓ), Σ^(ℓ), dan Z^(ℓ) (bukan ε).",
+        recommended: [
+          { label: "Keterangan tetap sama", text: "Pengambilan sampel Z^(ℓ) dipisahkan dari parameter M^(ℓ) dan Σ^(ℓ) agar turunan terhadap rata-rata dan simpangan baku tetap dapat dihitung." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"w = μ + σ ⊙ ε, ε ~ 𝒩(0, I)\"",
+            latex: "W^{(\\ell)} = M^{(\\ell)} + \\Sigma^{(\\ell)} \\odot Z^{(\\ell)}, \\qquad Z^{(\\ell)}_{k, j} \\stackrel{\\text{i.i.d.}}{\\sim} \\mathcal{N}(0, 1)"
+          }
+        ]
+      },
+      {
+        id: 18,
+        section: "03 Model",
+        title: "Pemisah: 03 Model",
+        status: "ok",
+        canvaNow: "03 Model\n18 / 33",
+        issues: "",
+        recommended: [{ label: "Status", text: "Sudah sesuai." }],
+        latexBlocks: []
+      },
+      {
+        id: 19,
+        section: "03 Model",
+        title: "Representasi Gambar dan Target",
+        status: "latex",
+        canvaNow: "X ∈ ℝᴴˣᵂ, Y ∈ {0,1}ᴴˣᵂ\nSetiap posisi piksel memiliki intensitas masukan dan label target biner.",
+        issues: "Gambar berwarna RGB dinormalisasi memiliki 3 kanal pada [0, 1]^(H×W×3), dengan simbol I dan Y_2D.",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Setiap piksel pada gambar RGB ternormalisasi dipetakan ke target biner 1 (Objek) dan 0 (Latar Belakang) melalui ambang batas τ." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"X ∈ ℝᴴˣᵂ, Y ∈ {0,1}ᴴˣᵂ\"",
+            latex: "I \\in [0, 1]^{H \\times W \\times 3}, \\qquad Y_{\\text{2D}} \\in \\{0, 1\\}^{H \\times W}"
+          }
+        ]
+      },
+      {
+        id: 20,
+        section: "03 Model",
+        title: "Bobot Kelas",
+        status: "latex",
+        canvaNow: "αₖ = N / (2Nₖ), k ∈ {0,1}\nKelas yang lebih jarang memperoleh kontribusi kerugian lebih besar.",
+        issues: "Di Bab III.1 notasi bobot kelas adalah w₀, w₁, dan wₚ dalam bentuk bercabang.",
+        recommended: [
+          { label: "Keterangan tetap sama", text: "Kelas minoritas memperoleh bobot lebih besar tanpa membuang atau memecah piksel dari struktur spasial gambar." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"αₖ = N / (2Nₖ), k ∈ {0,1}\"",
+            latex: "w_0 = \\frac{N}{2 N_0}, \\qquad w_1 = \\frac{N}{2 N_1}, \\qquad w_p = \\begin{cases} w_1, & y_p = 1 \\\\ w_0, & y_p = 0 \\end{cases}"
+          }
+        ]
+      },
+      {
+        id: 21,
+        section: "03 Model",
+        title: "Ekstraksi Fitur Konvolusi 2D",
+        status: "both",
+        canvaNow: "Patch lokal X -> Kernel K -> Fitur z",
+        issues: "Label kotak masih memakai X, K, z dan belum ada rumus forward lapisan konvolusi 2D.",
+        recommended: [
+          { label: "Label 3 kotak diagram", text: "Matriks Patch P^(r)  ->  Filter W_F^(r)  ->  Fitur Spasial X_conv" }
+        ],
+        latexBlocks: [
+          {
+            where: "Letakkan di bawah 3 kotak diagram",
+            latex: "U^{(r)} = P^{(r)} W_F^{(r)} + \\mathbf{1}_{N_{\\text{img}}} \\mathbf{b}_c^{(r)}, \\qquad V^{(r)} = f_{\\mathrm{ReLU}}\\!\\left(U^{(r)}\\right)"
+          }
+        ]
+      },
+      {
+        id: 22,
+        section: "03 Model",
+        title: "DNN Berbobot Normal",
+        status: "both",
+        canvaNow: "Setiap bobot dimodelkan melalui parameter μ dan σ, bukan satu nilai tetap.\nSatu forward pass menggunakan satu realisasi bobot hasil sampling.\nW⁽ˡ⁾ = Μ⁽ˡ⁾ + Σ⁽ˡ⁾ ⊙ Ε⁽ˡ⁾",
+        issues: "Memakai Ε⁽ˡ⁾ (Epsilon besar), seharusnya Z⁽ˡ⁾, serta bisa menegaskan M⁽ˡ⁾ dan Σ⁽ˡ⁾.",
+        recommended: [
+          { label: "Poin 1", text: "Setiap bobot dimodelkan oleh matriks rata-rata M^(ℓ) dan matriks simpangan baku Σ^(ℓ)." },
+          { label: "Poin 2", text: "Masukan X_conv diproses oleh hidden layer ReLU dan output layer Sigmoid." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"W⁽ˡ⁾ = Μ⁽ˡ⁾ + Σ⁽ˡ⁾ ⊙ Ε⁽ˡ⁾\"",
+            latex: "W^{(\\ell)} = M^{(\\ell)} + \\Sigma^{(\\ell)} \\odot Z^{(\\ell)}"
+          }
+        ]
+      },
+      {
+        id: 23,
+        section: "03 Model",
+        title: "Pembaruan Parameter",
+        status: "both",
+        canvaNow: "θₜ₊₁ = θₜ − η ∇θ L\nθ mencakup kernel konvolusi serta parameter μ dan σ pada DNN.\nProses diulang hingga kriteria konvergensi atau batas iterasi tercapai.",
+        issues: "Notasi parameter harus menyebut W_F^(r), b_c^(r), M^(ℓ), Σ^(ℓ), dan b^(ℓ), dan Z^(ℓ) dibangkitkan satu kali per iterasi.",
+        recommended: [
+          { label: "Keterangan poin 1", text: "θ mencakup parameter konvolusi (W_F, b_c) dan parameter DNN (M, Σ, b)." },
+          { label: "Keterangan poin 2", text: "Sampel acak Z^(ℓ) dibangkitkan satu kali per iterasi secara konsisten untuk forward dan backward propagation." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"θₜ₊₁ = θₜ − η ∇θ L\"",
+            latex: "\\theta_{t+1} = \\theta_t - \\eta \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\theta_t}"
+          }
+        ]
+      },
+      {
+        id: 24,
+        section: "03 Model",
+        title: "Gradien Bagian DNN",
+        status: "latex",
+        canvaNow: "∂L/∂μ = ∂L/∂w, ∂L/∂σ = (∂L/∂w) ⊙ ε\nReparameterisasi memungkinkan propagasi balik melewati operasi sampling.",
+        issues: "Memakai ε dan huruf kecil w, μ, σ; di Bab III.3.2 memakai bentuk matriks dan Z^(ℓ).",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Gradien dirambatkan mundur dari lapisan keluaran Sigmoid melalui seluruh hidden layer hingga menghasilkan gradien terhadap masukan X^(0)." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"∂L/∂μ = ∂L/∂w, ∂L/∂σ = (∂L/∂w) ⊙ ε\"",
+            latex: "\\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial M^{(\\ell)}} = \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial W^{(\\ell)}}, \\qquad \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\Sigma^{(\\ell)}} = \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial W^{(\\ell)}} \\odot Z^{(\\ell)}"
+          }
+        ]
+      },
+      {
+        id: 25,
+        section: "03 Model",
+        title: "Gradien Lapisan Konvolusi 2D",
+        status: "latex",
+        canvaNow: "∂L/∂Kₐᵦ = Σᵢ Σⱼ (∂L/∂zᵢⱼ) Xᵢ₊ₐ,ⱼ₊ᵦ\nGradien kernel mengakumulasi kontribusi seluruh posisi spasial.",
+        issues: "Masih memakai indeks sigma Kₐᵦ; di Bab III.3.3 sudah memakai bentuk matriks patch P^(r) dan W_F^(r).",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Gradien matriks patch ∂L/∂P^(r) diakumulasikan kembali ke koordinat piksel asal dengan menjumlahkan patch yang saling tumpang-tindih." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"∂L/∂Kₐᵦ = Σᵢ Σⱼ (∂L/∂zᵢⱼ) Xᵢ₊ₐ,ⱼ₊ᵦ\"",
+            latex: "\\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial W_F^{(r)}} = \\left(P^{(r)}\\right)^T \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial U^{(r)}}, \\qquad \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial \\mathbf{b}_c^{(r)}} = \\mathbf{1}_{N_{\\text{img}}}^T \\frac{\\partial \\mathcal{L}_{\\mathrm{WMSE}}}{\\partial U^{(r)}}"
+          }
+        ]
+      },
+      {
+        id: 26,
+        section: "03 Model",
+        title: "Prediksi dengan S Sampel",
+        status: "both",
+        canvaNow: "p̄ᵢ = (1/S) Σₛ₌₁ˢ pᵢ⁽ˢ⁾\nRata-rata Monte Carlo menjadi estimasi probabilitas segmentasi.\nSemakin besar S, estimasi makin stabil dengan biaya komputasi lebih tinggi.",
+        issues: "Memakai istilah terlarang \"Monte Carlo\" dan belum menyebut bahwa lapisan konvolusi 2D cukup dievaluasi satu kali.",
+        recommended: [
+          { label: "Poin 1 (ganti kalimat di bawah rumus)", text: "Lapisan konvolusi 2D bersifat deterministik sehingga cukup dievaluasi tepat satu kali per gambar uji untuk menghasilkan X_conv." },
+          { label: "Poin 2", text: "Hanya bagian DNN berbobot Normal yang dijalankan S kali dengan sampel acak Z^(ℓ, s) untuk menghitung rata-rata dan simpangan baku sampel." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"p̄ᵢ = (1/S) Σₛ₌₁ˢ pᵢ⁽ˢ⁾\"",
+            latex: "\\bar{\\hat{y}}_p = \\frac{1}{S} \\sum_{s=1}^{S} \\hat{y}_p^{(s)}, \\qquad s_{\\hat{y}, p} = \\sqrt{\\frac{1}{S - 1} \\sum_{s=1}^{S} \\left(\\hat{y}_p^{(s)} - \\bar{\\hat{y}}_p\\right)^2}"
+          }
+        ]
+      },
+      {
+        id: 27,
+        section: "03 Model",
+        title: "Pita Ketidakpastian",
+        status: "both",
+        canvaNow: "p̄ᵢ ± z₁₋α/₂ · sᵢ / √S\nLebar pita mencerminkan variasi prediksi antar-sampel bobot.",
+        issues: "Rumus p̄ᵢ ± z₁₋α/₂ · sᵢ / √S adalah interval kepercayaan Normal (bukan persentil empiris yang dipakai di skripsi!).",
+        recommended: [
+          { label: "Keterangan di bawah rumus", text: "Karena keluaran melewati fungsi aktivasi non-linier yang bisa tak simetris, pita ketidakpastian dibentuk secara non-parametrik memakai persentil empiris." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"p̄ᵢ ± z₁₋α/₂ · sᵢ / √S\"",
+            latex: "P_{q, p} = \\begin{cases} u_1, & m < 1 \\\\ u_m + d\\,(u_{m+1} - u_m), & 1 \\le m < S \\\\ u_S, & m \\ge S \\end{cases}"
+          },
+          {
+            where: "Contoh pita 95% (tambahkan di samping/bawahnya)",
+            latex: "\\left[ P_{2{,}5,\\, p},\\; P_{97{,}5,\\, p} \\right]"
+          }
+        ]
+      },
+      {
+        id: 28,
+        section: "03 Model",
+        title: "Keputusan Segmentasi",
+        status: "both",
+        canvaNow: "ŷᵢ = 𝟙(p̄ᵢ ≥ τ)\nAmbang τ mengubah probabilitas rata-rata menjadi label biner.\nNilai τ dapat dipilih berdasarkan validasi dan kebutuhan sensitivitas.",
+        issues: "Memakai notasi indikator 𝟙(·) dan huruf τ (padahal τ sudah dipakai untuk mask di Slide 19; untuk keputusan memakai γ).",
+        recommended: [
+          { label: "Poin 1", text: "Ambang batas γ (umumnya 0,5) memetakan rata-rata prediksi ke kelas 1 (Objek) atau 0 (Latar Belakang)." },
+          { label: "Poin 2", text: "Indeks piksel dikembalikan ke koordinat spasial untuk membentuk peta segmentasi dan peta simpangan baku lokal." }
+        ],
+        latexBlocks: [
+          {
+            where: "Ganti teks \"ŷᵢ = 𝟙(p̄ᵢ ≥ τ)\"",
+            latex: "\\hat{c}_p = \\begin{cases} 1, & \\bar{\\hat{y}}_p \\ge \\gamma \\\\ 0, & \\bar{\\hat{y}}_p < \\gamma \\end{cases}"
+          }
+        ]
+      },
+      {
+        id: 29,
+        section: "03 Model",
+        title: "Metrik Segmentasi",
+        status: "both",
+        canvaNow: "IoU: TP / (TP + FP + FN)\nDice: 2TP / (2TP + FP + FN)\nAkurasi: (TP + TN) / N",
+        issues: "Di skripsi, nama metriknya adalah TC-BG & TC-FG, Dice-FG, Accuracy, plus Precision-FG & Recall-FG.",
+        recommended: [
+          { label: "Judul kotak 1", text: "TC-FG & TC-BG (IoU)" },
+          { label: "Judul kotak 2", text: "Dice-FG" },
+          { label: "Judul kotak 3", text: "Accuracy, Precision-FG, & Recall-FG" }
+        ],
+        latexBlocks: [
+          {
+            where: "Di bawah kotak 1 (ganti TP / (TP + FP + FN))",
+            latex: "\\mathrm{TC\\text{-}FG} = \\frac{\\mathrm{TP}}{\\mathrm{TP} + \\mathrm{FP} + \\mathrm{FN}}, \\quad \\mathrm{TC\\text{-}BG} = \\frac{\\mathrm{TN}}{\\mathrm{TN} + \\mathrm{FP} + \\mathrm{FN}}"
+          },
+          {
+            where: "Di bawah kotak 2 (ganti 2TP / (2TP + FP + FN))",
+            latex: "\\mathrm{Dice\\text{-}FG} = \\frac{2\\,\\mathrm{TP}}{2\\,\\mathrm{TP} + \\mathrm{FP} + \\mathrm{FN}}"
+          },
+          {
+            where: "Di bawah kotak 3 (ganti (TP + TN) / N)",
+            latex: "\\mathrm{Accuracy} = \\frac{\\mathrm{TP} + \\mathrm{TN}}{\\mathrm{TP} + \\mathrm{TN} + \\mathrm{FP} + \\mathrm{FN}}"
+          }
+        ]
+      },
+      {
+        id: 30,
+        section: "03 Model",
+        title: "Metrik Ketidakpastian",
+        status: "both",
+        canvaNow: "Coverage: Proporsi target yang tercakup oleh pita prediksi.\nLebar Pita: Ketajaman estimasi; lebih sempit lebih informatif bila coverage terjaga.",
+        issues: "Di Bab III.5.2 kita tidak memakai Coverage, melainkan Rata-rata Lebar Pita Persentil dan Rata-rata Simpangan Baku Prediksi.",
+        recommended: [
+          { label: "Ubah blok \"Coverage\" menjadi", text: "Simpangan Baku: Rata-rata simpangan baku prediksi dari S realisasi sampel untuk mengukur keraguan lokal per piksel." },
+          { label: "Ubah blok \"Lebar Pita\" menjadi", text: "Lebar Pita Persentil: Rata-rata jarak antara batas atas dan batas bawah persentil pada gambar uji." }
+        ],
+        latexBlocks: [
+          {
+            where: "Di bawah blok Simpangan Baku",
+            latex: "\\bar{s}_{\\hat{y}} = \\frac{1}{N_{\\text{img}}} \\sum_{p=1}^{N_{\\text{img}}} s_{\\hat{y}, p}"
+          },
+          {
+            where: "Di bawah blok Lebar Pita Persentil",
+            latex: "\\overline{\\mathrm{Lebar}}_{1-\\alpha} = \\frac{1}{N_{\\text{img}}} \\sum_{p=1}^{N_{\\text{img}}} \\left( P_{100(1-\\alpha/2),\\, p} - P_{100\\alpha/2,\\, p} \\right)"
+          }
+        ]
+      },
+      {
+        id: 31,
+        section: "04 Rencana Kerja",
+        title: "Pemisah: 04 Rencana Kerja",
+        status: "ok",
+        canvaNow: "04 Rencana Kerja\n31 / 33",
+        issues: "",
+        recommended: [{ label: "Status", text: "Sudah sesuai." }],
+        latexBlocks: []
+      },
+      {
+        id: 32,
+        section: "04 Rencana Kerja",
+        title: "Rencana Menuju Seminar Tugas Akhir II",
+        status: "ok",
+        canvaNow: "1 Implementasi model -> 2 Eksperimen & validasi -> 3 Analisis hasil -> 4 Penulisan & seminar",
+        issues: "",
+        recommended: [
+          { label: "Catatan penyampaian lisan", text: "Saat presentasi jelaskan bahwa tahap 2 membandingkan variasi jumlah lapisan & ukuran kernel konvolusi 2D serta variasi arsitektur DNN." }
+        ],
+        latexBlocks: []
+      },
+      {
+        id: 33,
+        section: "Penutup",
+        title: "Terima Kasih",
+        status: "ok",
+        canvaNow: "Terima Kasih · Pertanyaan dan diskusi\n33 / 33",
+        issues: "",
+        recommended: [{ label: "Status", text: "Sudah sesuai." }],
+        latexBlocks: []
+      }
+    ];
+
+    const STORAGE_KEY = "canva_ta1_edit_state_v1";
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    if (!state.done) state.done = {};
+    if (!state.notes) state.notes = {};
+    if (!state.latex) state.latex = {};
+    let activeId = state.activeId || 1;
+    let activeFilter = "all";
+
+    function saveState() {
+      state.activeId = activeId;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1600);
+    }
+
+    async function copyText(str) {
+      try {
+        await navigator.clipboard.writeText(str);
+        showToast("Tersalin ke clipboard");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Tersalin ke clipboard");
+      }
+    }
+
+    function statusMeta(st) {
+      if (st === "ok") return { cls: "badge-ok", label: "Sesuai" };
+      if (st === "teks") return { cls: "badge-teks", label: "Revisi Teks" };
+      if (st === "latex") return { cls: "badge-latex", label: "LaTeX" };
+      return { cls: "badge-both", label: "Teks + LaTeX" };
+    }
+
+    function matchesFilter(s) {
+      const isDone = !!state.done[s.id];
+      if (activeFilter === "rev") return s.status !== "ok";
+      if (activeFilter === "latex") return s.latexBlocks.length > 0;
+      if (activeFilter === "todo") return !isDone;
+      if (activeFilter === "done") return isDone;
+      return true;
+    }
+
+    function updateProgress() {
+      const count = SLIDES.filter(s => !!state.done[s.id]).length;
+      document.getElementById("progressText").textContent = `${count} / ${SLIDES.length} selesai`;
+      document.getElementById("progressFill").style.width = `${Math.round((count / SLIDES.length) * 100)}%`;
+    }
+
+    function renderList() {
+      const el = document.getElementById("slideList");
+      const filtered = SLIDES.filter(matchesFilter);
+      el.innerHTML = filtered.map(s => {
+        const meta = statusMeta(s.status);
+        const isDone = !!state.done[s.id];
+        return `
+          <div class="slide-item ${s.id === activeId ? "active" : ""}" data-id="${s.id}">
+            <div class="slide-item-left">
+              <span class="slide-num">${s.id}</span>
+              <div class="slide-title">${s.title}${isDone ? '<span class="done-dot">✓</span>' : ""}</div>
+            </div>
+            <span class="badge ${meta.cls}">${meta.label}</span>
+          </div>
+        `;
+      }).join("") || '<p style="padding:12px;font-size:12.5px;color:#64748b;">Tidak ada slide pada filter ini.</p>';
+
+      el.querySelectorAll(".slide-item").forEach(item => {
+        item.addEventListener("click", () => {
+          activeId = Number(item.dataset.id);
+          saveState();
+          renderList();
+          renderDetail();
+        });
+      });
+    }
+
+    function renderKatexTo(el, tex) {
+      if (window.katex) {
+        try {
+          window.katex.render(tex, el, { displayMode: true, throwOnError: false });
+        } catch (err) {
+          el.textContent = tex;
+        }
+      } else {
+        el.textContent = tex;
+      }
+    }
+
+    function renderDetail() {
+      const s = SLIDES.find(x => x.id === activeId) || SLIDES[0];
+      const meta = statusMeta(s.status);
+      const isDone = !!state.done[s.id];
+      const container = document.getElementById("slideDetail");
+
+      const recHtml = s.recommended.map((r, idx) => `
+        <div class="rec-item">
+          <div class="rec-label">
+            <span>${r.label}</span>
+            <button class="btn btn-sm copy-rec" data-idx="${idx}">Salin Teks</button>
+          </div>
+          <div class="rec-text">${r.text.replace(/</g, "&lt;")}</div>
+        </div>
+      `).join("");
+
+      const latexHtml = s.latexBlocks.length ? `
+        <div class="card latex-card">
+          <div class="card-header">
+            <h3 class="card-title">Kode LaTeX untuk Aplikasi Equations di Canva</h3>
+            <span style="font-size:11.5px;color:var(--muted);">Edit langsung di kotak di bawah jika ingin mengubah rumus</span>
+          </div>
+          ${s.latexBlocks.map((b, idx) => {
+            const key = `${s.id}_${idx}`;
+            const val = state.latex[key] !== undefined ? state.latex[key] : b.latex;
+            return `
+              <div class="latex-block">
+                <div class="latex-where">${b.where}</div>
+                <div class="katex-preview" id="kp_${key}"></div>
+                <textarea class="latex-textarea" data-key="${key}" data-idx="${idx}">${val}</textarea>
+                <div class="latex-actions">
+                  <button class="btn btn-sm reset-latex" data-key="${key}" data-idx="${idx}">Reset</button>
+                  <button class="btn btn-primary btn-sm copy-latex" data-key="${key}">Salin LaTeX</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
+      container.innerHTML = `
+        <div class="detail-top">
+          <div>
+            <h2>Slide ${s.id} / 33 — ${s.title}</h2>
+            <div class="detail-sub">Bagian: <strong>${s.section}</strong> · Status: <span class="badge ${meta.cls}">${meta.label}</span></div>
+          </div>
+          <div class="nav-group">
+            <button class="done-toggle ${isDone ? "checked" : ""}" id="toggleDone">${isDone ? "✓ Sudah Selesai" : "Tandai Selesai"}</button>
+            <button class="btn" id="prevBtn" ${s.id === 1 ? "disabled" : ""}>← Sebelumnya</button>
+            <button class="btn" id="nextBtn" ${s.id === SLIDES.length ? "disabled" : ""}>Berikutnya →</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Isi di Canva Saat Ini</h3>
+            </div>
+            <div class="canva-box">${s.canvaNow.replace(/</g, "&lt;")}</div>
+            ${s.issues ? `<div class="issue-box"><strong>Perlu disesuaikan:</strong> ${s.issues}</div>` : ""}
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Teks Rekomendasi Sesuai Skripsi</h3>
+            </div>
+            ${recHtml}
+          </div>
+        </div>
+
+        ${latexHtml}
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Catatan Pribadi Slide ${s.id}</h3>
+          </div>
+          <textarea class="notes-area" id="slideNote" placeholder="Tulis catatan penyuntingan atau poin penyampaian lisan...">${state.notes[s.id] || ""}</textarea>
+        </div>
+      `;
+
+      s.latexBlocks.forEach((b, idx) => {
+        const key = `${s.id}_${idx}`;
+        const val = state.latex[key] !== undefined ? state.latex[key] : b.latex;
+        renderKatexTo(document.getElementById(`kp_${key}`), val);
+      });
+
+      document.getElementById("toggleDone").addEventListener("click", () => {
+        state.done[s.id] = !state.done[s.id];
+        saveState();
+        updateProgress();
+        renderList();
+        renderDetail();
+      });
+
+      document.getElementById("prevBtn").addEventListener("click", () => {
+        if (activeId > 1) { activeId--; saveState(); renderList(); renderDetail(); }
+      });
+
+      document.getElementById("nextBtn").addEventListener("click", () => {
+        if (activeId < SLIDES.length) { activeId++; saveState(); renderList(); renderDetail(); }
+      });
+
+      container.querySelectorAll(".copy-rec").forEach(btn => {
+        btn.addEventListener("click", () => {
+          copyText(s.recommended[Number(btn.dataset.idx)].text);
+        });
+      });
+
+      container.querySelectorAll(".latex-textarea").forEach(ta => {
+        ta.addEventListener("input", () => {
+          const key = ta.dataset.key;
+          state.latex[key] = ta.value;
+          saveState();
+          renderKatexTo(document.getElementById(`kp_${key}`), ta.value);
+        });
+      });
+
+      container.querySelectorAll(".copy-latex").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.key;
+          const ta = container.querySelector(`.latex-textarea[data-key="${key}"]`);
+          copyText(ta.value);
+        });
+      });
+
+      container.querySelectorAll(".reset-latex").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.key;
+          const idx = Number(btn.dataset.idx);
+          delete state.latex[key];
+          saveState();
+          const ta = container.querySelector(`.latex-textarea[data-key="${key}"]`);
+          ta.value = s.latexBlocks[idx].latex;
+          renderKatexTo(document.getElementById(`kp_${key}`), ta.value);
+          showToast("Rumus dikembalikan ke versi awal");
+        });
+      });
+
+      document.getElementById("slideNote").addEventListener("input", e => {
+        state.notes[s.id] = e.target.value;
+        saveState();
+      });
+    }
+
+    document.querySelectorAll(".filter-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        activeFilter = pill.dataset.filter;
+        renderList();
+      });
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      if (e.key === "ArrowLeft" && activeId > 1) {
+        activeId--; saveState(); renderList(); renderDetail();
+      } else if (e.key === "ArrowRight" && activeId < SLIDES.length) {
+        activeId++; saveState(); renderList(); renderDetail();
+      }
+    });
+
+    window.addEventListener("load", () => {
+      updateProgress();
+      renderList();
+      renderDetail();
+    });
+  </script>
+</body>
+</html>
